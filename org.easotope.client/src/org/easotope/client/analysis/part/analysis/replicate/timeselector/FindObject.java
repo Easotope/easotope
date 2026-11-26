@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -31,9 +31,10 @@ import java.util.Arrays;
 
 import org.easotope.client.analysis.part.analysis.replicate.timeselector.YAxisTypes.ItemType;
 import org.easotope.framework.dbcore.DatabaseConstants;
-import org.easotope.shared.analysis.cache.corrinterval.corrintervallist.CorrIntervalListItem;
-import org.easotope.shared.rawdata.cache.input.replicatelist.ReplicateListItem;
-import org.easotope.shared.rawdata.cache.input.scanlist.ScanListItem;
+import org.easotope.shared.analysis.cache.timeline.TimelineCorrInterval;
+import org.easotope.shared.analysis.cache.timeline.TimelineReplicate;
+import org.easotope.shared.analysis.cache.timeline.TimelineScan;
+import org.easotope.shared.analysis.cache.timeline.TimelineSession;
 
 public class FindObject {
 	private final int PIXEL_RANGE = 4;
@@ -43,9 +44,10 @@ public class FindObject {
 	private YAxisTypes yAxisTypes;
 
 	private YAxisTypes.ItemType itemType = YAxisTypes.ItemType.NONE;
-	private ReplicateListItem replicateListItem;
-	private ScanListItem scanListItem;
-	private CorrIntervalListItem corrIntervalListItem;
+	private TimelineReplicate replicate;
+	private TimelineScan scan;
+	private TimelineCorrInterval corrInterval;
+	private TimelineSession session;
 
 	FindObject(CoordinateTransform coordinateTransform, RenderableItems renderableItems, YAxisTypes yAxisTypes) {
 		this.coordinateTransform = coordinateTransform;
@@ -86,51 +88,67 @@ public class FindObject {
 			searchIndex++;
 		}
 
-		replicateListItem = null;
-		scanListItem = null;
-		corrIntervalListItem = null;
+		replicate = null;
+		scan = null;
+		corrInterval = null;
+		session = null;
 
 		if (hoverItem == null) {
 			itemType = ItemType.NONE;
 
 		} else {
-			if (hoverItem instanceof CorrIntervalListItem) {
-				corrIntervalListItem = (CorrIntervalListItem) hoverItem;
+			if (hoverItem instanceof TimelineCorrInterval) {
+				corrInterval = (TimelineCorrInterval) hoverItem;
 
-			} else if (hoverItem instanceof ScanListItem) {
-				scanListItem = (ScanListItem) hoverItem;
+			} else if (hoverItem instanceof TimelineSession) {
+				session = (TimelineSession) hoverItem;
 
-			} else if (hoverItem instanceof ReplicateListItem) {
-				replicateListItem = (ReplicateListItem) hoverItem;
+			} else if (hoverItem instanceof TimelineScan) {
+				scan = (TimelineScan) hoverItem;
+
+			} else if (hoverItem instanceof TimelineReplicate) {
+				replicate = (TimelineReplicate) hoverItem;
 			}
 		}
+	}
+
+	void clear() {
+		itemType = ItemType.NONE;
+		replicate = null;
+		scan = null;
+		corrInterval = null;
+		session = null;
 	}
 
 	ItemType getItemType() {
 		return itemType;
 	}
 
-	ReplicateListItem getReplicateListItem() {
-		return replicateListItem;
+	TimelineReplicate getReplicate() {
+		return replicate;
 	}
 
-	ScanListItem getScanListItem() {
-		return scanListItem;
+	TimelineScan getScan() {
+		return scan;
 	}
 
-	CorrIntervalListItem getCorrIntervalListItem() {
-		return corrIntervalListItem;
+	TimelineCorrInterval getCorrInterval() {
+		return corrInterval;
+	}
+
+	TimelineSession getSession() {
+		return session;
 	}
 
 	private ItemType getItemTypeOfObject(Object object) {
-		if (object instanceof CorrIntervalListItem) {
+		if (object instanceof TimelineCorrInterval || object instanceof TimelineSession) {
 			return ItemType.CORRINTERVAL;
 		}
 
-		if (object instanceof ScanListItem) {
+		if (object instanceof TimelineScan) {
 			return ItemType.SCAN;
 		}
 
-		return ((ReplicateListItem) object).getSampleId() == DatabaseConstants.EMPTY_DB_ID ? ItemType.STANDARD : ItemType.SAMPLE;
+		return ((TimelineReplicate) object).getSampleId() == DatabaseConstants.EMPTY_DB_ID ? ItemType.STANDARD : ItemType.SAMPLE;
 	}
 }

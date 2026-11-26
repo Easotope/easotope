@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -47,7 +47,7 @@ import com.j256.ormlite.table.TableUtils;
 public class CoreStartupHandler {
 	public static ArrayList<Event> execute(CoreStartup event, RawFileManager rawFileManager, ConnectionSource connectionSource) {
 		try {
-			DatabaseUpgrade.upgradeFromVersion(event.getLastServerVersion(), event.getReparseAcquisitions(), rawFileManager, connectionSource);
+			DatabaseUpgrade.upgradeFromVersion(event.getLastServerVersion(), event.getReparseAcquisitions(), rawFileManager, connectionSource, event.getUpgradeProgressListener());
 
 			TableUtils.dropTable(connectionSource, CalcReplicateCache.class, true);
 			TableUtils.createTable(connectionSource, CalcReplicateCache.class);
@@ -72,8 +72,8 @@ public class CoreStartupHandler {
 //			if (event.getIsServerMode()) { 
 //				Log.getInstance().log(Level.INFO, CoreStartupHandler.class, "Rebuilding corr interval tables.");
 //	
-//				Dao<CorrIntervalV1,Integer> corrIntervalDao = DaoManager.createDao(connectionSource, CorrIntervalV1.class);
-//				for (CorrIntervalV1 corrInterval : corrIntervalDao) {
+//				Dao<CorrIntervalV2,Integer> corrIntervalDao = DaoManager.createDao(connectionSource, CorrIntervalV2.class);
+//				for (CorrIntervalV2 corrInterval : corrIntervalDao) {
 //					for (int replicateAnalysisId : corrInterval.getDataAnalysis()) {
 //						new LoadOrCalculateCorrInterval(corrInterval.getId(), replicateAnalysisId, connectionSource);
 //					}

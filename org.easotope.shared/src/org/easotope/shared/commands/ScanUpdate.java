@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -93,6 +93,9 @@ public class ScanUpdate extends Command {
 		CorrIntervalsNeedRecalcByTime corrIntervalsNeedRecalc = new CorrIntervalsNeedRecalcByTime();
 		addEvent(corrIntervalsNeedRecalc);
 
+		long oldDate = DatabaseConstants.EMPTY_DATE;
+		int oldMassSpecId = DatabaseConstants.EMPTY_DB_ID;
+
 		if (scan.getId() == DatabaseConstants.EMPTY_DB_ID) {
 			scanDao.create(scan);
 
@@ -105,6 +108,8 @@ public class ScanUpdate extends Command {
 			}
 
 			corrIntervalsNeedRecalc.addTime(oldScan.getMassSpecId(), oldScan.getDate());
+			oldDate = oldScan.getDate();
+			oldMassSpecId = oldScan.getMassSpecId();
 			scanDao.update(scan);
 		}
 
@@ -134,7 +139,7 @@ public class ScanUpdate extends Command {
 			}
 		}
 
-		addEvent(new ScanUpdated(scan.getId(), scan.getDate(), scan.getMassSpecId(), scan.getUserId()));
+		addEvent(new ScanUpdated(scan.getId(), scan.getDate(), scan.getMassSpecId(), scan.getUserId(), oldDate, oldMassSpecId));
 
 		name = getClass().getSimpleName() + "(id=" + scan.getId() + ", date=" + scan.getDate() + ")";
 		scan = null;

@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -107,7 +107,7 @@ public class CorrIntervalSelectComposite extends SelectComposite implements Corr
 		CorrIntervalList currentCorrIntervalList = (CorrIntervalList) getList();
 
 		if (currentCorrIntervalList != null && currentCorrIntervalList.getMassSpecId() == corrIntervalList.getMassSpecId()) {
-			setList(commandId, corrIntervalList);
+			updateList(corrIntervalList);
 		}
 	}
 

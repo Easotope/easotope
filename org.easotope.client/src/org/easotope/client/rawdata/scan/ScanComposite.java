@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -347,7 +347,7 @@ public class ScanComposite extends EditorComposite
 		gridData.verticalAlignment = SWT.FILL;
 		gridData.grabExcessVerticalSpace = true;
 		description.setLayoutData(gridData);
-		description.setTextLimit(GuiConstants.LONG_TEXT_INPUT_LIMIT);
+		description.setTextLimit(DatabaseConstants.MAX_STRING_LENGTH);
 		description.addListener(SWT.KeyUp, new LoggingAdaptor() {
 			@Override
 			public void loggingHandleEvent(Event event) {

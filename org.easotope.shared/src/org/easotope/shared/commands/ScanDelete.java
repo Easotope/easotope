@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -72,7 +72,7 @@ public class ScanDelete extends Command {
 		corrIntervalsNeedRecalcByTime.addTime(scan.getMassSpecId(), scan.getDate());
 		addEvent(corrIntervalsNeedRecalcByTime);
 
-		addEvent(new ScanDeleted(scanId));
+		addEvent(new ScanDeleted(scanId, scan.getDate(), scan.getMassSpecId()));
 	}
 
 	public void setScanId(int scanId) {

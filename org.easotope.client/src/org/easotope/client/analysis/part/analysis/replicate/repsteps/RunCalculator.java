@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -52,7 +52,7 @@ import org.easotope.shared.rawdata.Acquisition;
 import org.easotope.shared.rawdata.RawDataHelper;
 import org.easotope.shared.rawdata.cache.input.InputCache;
 import org.easotope.shared.rawdata.cache.input.replicate.InputCacheReplicateGetListener;
-import org.easotope.shared.rawdata.tables.ReplicateV1;
+import org.easotope.shared.rawdata.tables.ReplicateV2;
 import org.eclipse.swt.widgets.Display;
 
 public class RunCalculator implements InputCacheReplicateGetListener, AnalysisCalculatorListener {
@@ -62,7 +62,7 @@ public class RunCalculator implements InputCacheReplicateGetListener, AnalysisCa
 
 	private int currentlySelectedReplicateId = DatabaseConstants.EMPTY_DB_ID;
 	private int waitingForReplicateCommandId = Command.UNDEFINED_ID;
-	private ReplicateV1 currentReplicate = null;
+	private ReplicateV2 currentReplicate = null;
 	private ScratchPad<ReplicatePad> currentReplicateScratchPad = null;
 
 	private int currentCorrIntervalId = DatabaseConstants.EMPTY_DB_ID;
@@ -276,7 +276,7 @@ public class RunCalculator implements InputCacheReplicateGetListener, AnalysisCa
 		return !chainedPart.getParent().isDisposed();
 	}
 
-	private void newReplicate(ReplicateV1 replicate, ArrayList<Acquisition> acquisitions, boolean startCalculations) {
+	private void newReplicate(ReplicateV2 replicate, ArrayList<Acquisition> acquisitions, boolean startCalculations) {
 		currentReplicate = replicate;
 
 		currentReplicateScratchPad = new ScratchPad<ReplicatePad>();
@@ -290,7 +290,7 @@ public class RunCalculator implements InputCacheReplicateGetListener, AnalysisCa
 	}
 
 	@Override
-	public void replicateGetCompleted(int commandId, ReplicateV1 replicate, ArrayList<Acquisition> acquisitions, Integer projectId, SampleType sampleType) {
+	public void replicateGetCompleted(int commandId, ReplicateV2 replicate, ArrayList<Acquisition> acquisitions, Integer projectId, SampleType sampleType) {
 		if (commandId == waitingForReplicateCommandId) {
 			waitingForReplicateCommandId = Command.UNDEFINED_ID;
 			newReplicate(replicate, acquisitions, commandId != Command.UNDEFINED_ID);
@@ -308,7 +308,7 @@ public class RunCalculator implements InputCacheReplicateGetListener, AnalysisCa
 	}
 
 	@Override
-	public void replicateUpdated(int commandId, ReplicateV1 replicate, ArrayList<Acquisition> acquisitions, Integer projectId, SampleType sampleType) {
+	public void replicateUpdated(int commandId, ReplicateV2 replicate, ArrayList<Acquisition> acquisitions, Integer projectId, SampleType sampleType) {
 		if (currentReplicate != null && currentReplicate.getId() == replicate.getId()) {
 			newReplicate(replicate, acquisitions, true);
 		}

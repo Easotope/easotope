@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -31,7 +31,7 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 
 import org.easotope.framework.dbcore.util.RawFileManager;
-import org.easotope.shared.rawdata.tables.ReplicateV1;
+import org.easotope.shared.rawdata.tables.ReplicateV2;
 import org.easotope.shared.rawdata.tables.Sample;
 
 import com.j256.ormlite.dao.Dao;
@@ -39,7 +39,7 @@ import com.j256.ormlite.dao.DaoManager;
 import com.j256.ormlite.support.ConnectionSource;
 
 public class DeleteSample {
-	public static ArrayList<ReplicateV1> deleteSample(ConnectionSource connectionSource, RawFileManager rawFileManager, int sampleId) throws SQLException {
+	public static ArrayList<ReplicateV2> deleteSample(ConnectionSource connectionSource, RawFileManager rawFileManager, int sampleId) throws SQLException {
 		Dao<Sample,Integer> sampleDao = DaoManager.createDao(connectionSource, Sample.class);
 
 		Sample sample = sampleDao.queryForId(sampleId);
@@ -51,12 +51,12 @@ public class DeleteSample {
 		return deleteSample(connectionSource, rawFileManager, sample);
 	}
 
-	public static ArrayList<ReplicateV1> deleteSample(ConnectionSource connectionSource, RawFileManager rawFileManager, Sample sample) throws SQLException {
-		Dao<ReplicateV1,Integer> replicateDao = DaoManager.createDao(connectionSource, ReplicateV1.class);
-		ArrayList<ReplicateV1> result = new ArrayList<ReplicateV1>();
+	public static ArrayList<ReplicateV2> deleteSample(ConnectionSource connectionSource, RawFileManager rawFileManager, Sample sample) throws SQLException {
+		Dao<ReplicateV2,Integer> replicateDao = DaoManager.createDao(connectionSource, ReplicateV2.class);
+		ArrayList<ReplicateV2> result = new ArrayList<ReplicateV2>();
 
-		for (ReplicateV1 replicate : replicateDao.queryForEq(ReplicateV1.SAMPLEID_FIELD_NAME, sample.getId())) {
-			ReplicateV1 deletedReplicate = DeleteReplicate.deleteReplicate(connectionSource, rawFileManager, replicate.getId());
+		for (ReplicateV2 replicate : replicateDao.queryForEq(ReplicateV2.SAMPLEID_FIELD_NAME, sample.getId())) {
+			ReplicateV2 deletedReplicate = DeleteReplicate.deleteReplicate(connectionSource, rawFileManager, replicate.getId());
 			result.add(deletedReplicate);
 		}
 

@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -38,7 +38,7 @@ import org.easotope.framework.dbcore.util.RawFileManager;
 import org.easotope.shared.core.AuthenticationKeys;
 import org.easotope.shared.core.tables.Permissions;
 import org.easotope.shared.rawdata.tables.AcquisitionInputV0;
-import org.easotope.shared.rawdata.tables.ReplicateV1;
+import org.easotope.shared.rawdata.tables.ReplicateV2;
 import org.easotope.shared.rawdata.tables.ScanFileInputV0;
 
 import com.j256.ormlite.dao.Dao;
@@ -76,8 +76,8 @@ public class RawFileGet extends Command {
 		if (foundAcquisitions != null && foundAcquisitions.size() != 0) {
 			AcquisitionInputV0 acquisitionInput = foundAcquisitions.get(0);
 
-			Dao<ReplicateV1,Integer> replicateDao = DaoManager.createDao(connectionSource, ReplicateV1.class);
-			ReplicateV1 replicate = replicateDao.queryForId(acquisitionInput.getReplicateId());
+			Dao<ReplicateV2,Integer> replicateDao = DaoManager.createDao(connectionSource, ReplicateV2.class);
+			ReplicateV2 replicate = replicateDao.queryForId(acquisitionInput.getReplicateId());
 
 			return replicate != null && replicate.getStandardId() != DatabaseConstants.EMPTY_DB_ID;
 		}

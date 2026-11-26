@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -38,12 +38,17 @@ public class ScanUpdated extends Event {
 	private long date;
 	private int massSpecId;
 	private int userId;
+	private long oldDate;
+	private int oldMassSpecId;
 
-	public ScanUpdated(int scanId, long date, int massSpecId, int userId) {
+	/** For a new scan, oldDate is EMPTY_DATE and oldMassSpecId is EMPTY_DB_ID. */
+	public ScanUpdated(int scanId, long date, int massSpecId, int userId, long oldDate, int oldMassSpecId) {
 		this.scanId = scanId;
 		this.date = date;
 		this.massSpecId = massSpecId;
 		this.userId = userId;
+		this.oldDate = oldDate;
+		this.oldMassSpecId = oldMassSpecId;
 	}
 
 	@Override
@@ -65,5 +70,13 @@ public class ScanUpdated extends Event {
 
 	public int getUserId() {
 		return userId;
+	}
+
+	public long getOldDate() {
+		return oldDate;
+	}
+
+	public int getOldMassSpecId() {
+		return oldMassSpecId;
 	}
 }

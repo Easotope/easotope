@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -57,7 +57,7 @@ public class AcquisitionInputV0 extends TableObjectWithIntegerId {
 	private boolean[] disabledCycles;
 	@DatabaseField(columnName=OFF_PEAK_CYCLES_FIELD_NAME, dataType=DataType.SERIALIZABLE)
 	private boolean[] offPeakCycles;
-	@DatabaseField(columnName=ACQUISITION_PARSED_ID_FIELD_NAME)
+	@DatabaseField(columnName=ACQUISITION_PARSED_ID_FIELD_NAME, index=true)
 	private int acquisitionParsedId;
 	@DatabaseField(columnName=ASSUMED_TIME_ZONE_FIELD_NAME)
 	private String assumedTimeZone;

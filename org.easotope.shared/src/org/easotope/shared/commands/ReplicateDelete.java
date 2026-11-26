@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -27,6 +27,7 @@
 
 package org.easotope.shared.commands;
 
+import java.util.Collections;
 import java.util.Hashtable;
 
 import org.easotope.framework.commands.Command;
@@ -34,11 +35,13 @@ import org.easotope.framework.dbcore.DatabaseConstants;
 import org.easotope.framework.dbcore.tables.User;
 import org.easotope.framework.dbcore.util.RawFileManager;
 import org.easotope.shared.admin.events.CorrIntervalsNeedRecalcByTime;
+import org.easotope.shared.analysis.events.SessionsUpdated;
+import org.easotope.shared.analysis.session.SessionMaintenance;
 import org.easotope.shared.core.AuthenticationKeys;
 import org.easotope.shared.core.tables.Permissions;
 import org.easotope.shared.rawdata.common.DeleteReplicate;
 import org.easotope.shared.rawdata.events.ReplicateDeleted;
-import org.easotope.shared.rawdata.tables.ReplicateV1;
+import org.easotope.shared.rawdata.tables.ReplicateV2;
 import org.easotope.shared.rawdata.tables.Sample;
 
 import com.j256.ormlite.dao.Dao;
@@ -51,11 +54,11 @@ public class ReplicateDelete extends Command {
 	private static final long serialVersionUID = 1L;
 
 	private int replicateId;
-	private transient ReplicateV1 replicate;
+	private transient ReplicateV2 replicate;
 
 	@Override
 	public boolean authenticate(ConnectionSource connectionSource, RawFileManager rawFileManager, Hashtable<String, Object> authenticationObjects) throws Exception {
-		Dao<ReplicateV1,Integer> replicateDao = DaoManager.createDao(connectionSource, ReplicateV1.class);
+		Dao<ReplicateV2,Integer> replicateDao = DaoManager.createDao(connectionSource, ReplicateV2.class);
 		replicate = replicateDao.queryForId(replicateId);
 
 		if (replicate == null) {
@@ -76,6 +79,12 @@ public class ReplicateDelete extends Command {
 		corrIntervalsNeedRecalcByTime.addTime(replicate.getMassSpecId(), replicate.getDate());
 		addEvent(corrIntervalsNeedRecalcByTime);
 
+		SessionsUpdated sessionsUpdated = SessionMaintenance.retileForReplicateTimes(connectionSource, replicate.getMassSpecId(), Collections.singletonList(replicate.getDate()));
+
+		if (sessionsUpdated != null) {
+			addEvent(sessionsUpdated);
+		}
+
 		int sampleId = replicate.getSampleId();
 		boolean sampleHasChildren = false;
 		int projectId = DatabaseConstants.EMPTY_DB_ID;
@@ -85,15 +94,15 @@ public class ReplicateDelete extends Command {
 			Sample oldSample = sampleDao.queryForId(sampleId);
 			projectId = oldSample.getProjectId();
 
-			Dao<ReplicateV1,Integer> replicateDao = DaoManager.createDao(connectionSource, ReplicateV1.class);
-			QueryBuilder<ReplicateV1,Integer> queryBuilder = replicateDao.queryBuilder();
-			Where<ReplicateV1,Integer> where = queryBuilder.where();
-			where = where.eq(ReplicateV1.SAMPLEID_FIELD_NAME, sampleId);
+			Dao<ReplicateV2,Integer> replicateDao = DaoManager.createDao(connectionSource, ReplicateV2.class);
+			QueryBuilder<ReplicateV2,Integer> queryBuilder = replicateDao.queryBuilder();
+			Where<ReplicateV2,Integer> where = queryBuilder.where();
+			where = where.eq(ReplicateV2.SAMPLEID_FIELD_NAME, sampleId);
 
 			sampleHasChildren = replicateDao.queryForFirst(queryBuilder.prepare()) != null;
 		}
 
-		addEvent(new ReplicateDeleted(replicateId, sampleId, sampleHasChildren, projectId));
+		addEvent(new ReplicateDeleted(replicateId, replicate.getDate(), replicate.getMassSpecId(), sampleId, sampleHasChildren, projectId));
 	}
 
 	public void setReplicateId(int replicateId) {

@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -31,6 +31,8 @@ import java.util.ArrayList;
 import java.util.HashMap;
 
 import org.easotope.shared.analysis.execute.RepStepCalculator;
+import org.easotope.shared.analysis.execute.StandardTable;
+import org.easotope.shared.analysis.execute.StandardTable.StandardWindow;
 import org.easotope.shared.analysis.execute.dependency.DependencyManager;
 import org.easotope.shared.analysis.tables.RepStep;
 import org.easotope.shared.core.scratchpad.ReplicatePad;
@@ -96,25 +98,15 @@ public class Calculator extends RepStepCalculator {
 	@Override
 	public void calculate(ReplicatePad[] replicatePads, int targetPadNumber, DependencyManager dependencyManager) {
 		Double sampleΔ48 = getDouble(replicatePads[targetPadNumber], INPUT_LABEL_SAMPLE_Δ48);
-
-		StandardReplicatePads standardReplicatePads = getStandardReplicatePads(replicatePads, targetPadNumber, getWindowType(), getMinNumStandardsBeforeAfter(), new SimpleStandardVerifier(getStandardIds()));
+		StandardTable standardTable = getStandardTable(replicatePads, new SimpleStandardVerifier(getStandardIds()), new String[] { INPUT_LABEL_STANDARD_Δ48 });
+		StandardWindow window = standardTable.getWindow(targetPadNumber, getWindowType(), getMinNumStandardsBeforeAfter());
 		Statistics statistics = new Statistics();
-		ArrayList<D48OffsetPoint> d48OffsetPoints = new ArrayList<D48OffsetPoint>();
 
-		for (ReplicatePad replicatePad : standardReplicatePads.getUsable()) {
-			Double value = getDouble(replicatePad, INPUT_LABEL_STANDARD_Δ48);
+		for (int standardPadNumber : window.getUsable()) {
+			Double value = standardTable.getValue(standardPadNumber, 0);
 
 			if (value != null) {
 				statistics.addNumber(value);
-				d48OffsetPoints.add(new D48OffsetPoint(replicatePad.getSourceId(), replicatePad.getDate(), value, false));
-			}
-		}
-
-		for (ReplicatePad replicatePad : standardReplicatePads.getDisabled()) {
-			Double value = getDouble(replicatePad, INPUT_LABEL_STANDARD_Δ48);
-
-			if (value != null) {
-				d48OffsetPoints.add(new D48OffsetPoint(replicatePad.getSourceId(), replicatePad.getDate(), value, true));
 			}
 		}
 
@@ -128,8 +120,28 @@ public class Calculator extends RepStepCalculator {
 			replicatePads[targetPadNumber].setValue(labelToColumnName(OUTPUT_LABEL_Δ48_OFFSET), Double.NaN);
 		}
 
-		replicatePads[targetPadNumber].setVolatileData(getVolatileDataD48OffsetPointsKey(), d48OffsetPoints);
-		replicatePads[targetPadNumber].setVolatileData(getVolatileDataStatisticsKey(), statistics);
+		if (isGraphDataWanted()) {
+			ArrayList<D48OffsetPoint> d48OffsetPoints = new ArrayList<D48OffsetPoint>();
+
+			for (int standardPadNumber : window.getUsable()) {
+				Double value = standardTable.getValue(standardPadNumber, 0);
+
+				if (value != null) {
+					d48OffsetPoints.add(new D48OffsetPoint(standardTable.getReplicatePad(standardPadNumber).getSourceId(), standardTable.getReplicatePad(standardPadNumber).getDate(), value, false));
+				}
+			}
+
+			for (int standardPadNumber : window.getDisabled()) {
+				Double value = standardTable.getValue(standardPadNumber, 0);
+
+				if (value != null) {
+					d48OffsetPoints.add(new D48OffsetPoint(standardTable.getReplicatePad(standardPadNumber).getSourceId(), standardTable.getReplicatePad(standardPadNumber).getDate(), value, true));
+				}
+			}
+
+			replicatePads[targetPadNumber].setVolatileData(getVolatileDataD48OffsetPointsKey(), d48OffsetPoints);
+			replicatePads[targetPadNumber].setVolatileData(getVolatileDataStatisticsKey(), statistics);
+		}
 	}
 
 	public class D48OffsetPoint {

@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -34,7 +34,7 @@ import org.easotope.framework.dbcore.cmdprocessors.Event;
 import org.easotope.framework.dbcore.cmdprocessors.Processor;
 import org.easotope.framework.dbcore.cmdprocessors.ProcessorManager;
 import org.easotope.shared.analysis.events.CorrIntervalsUpdated;
-import org.easotope.shared.analysis.tables.CorrIntervalV1;
+import org.easotope.shared.analysis.tables.CorrIntervalV2;
 import org.easotope.shared.commands.CorrIntervalGet;
 import org.easotope.shared.commands.CorrIntervalUpdate;
 import org.easotope.shared.core.cache.AbstractCache;
@@ -63,7 +63,7 @@ public class CorrIntervalPlugin extends CachePlugin {
 	@Override
 	public void processData(Command command, CacheHashMap cache, Object[] callParameters) {
 		CorrIntervalGet corrIntervalGet = (CorrIntervalGet) command;
-		CorrIntervalV1 corrInterval = corrIntervalGet.getCorrInterval();
+		CorrIntervalV2 corrInterval = corrIntervalGet.getCorrInterval();
 
 		cache.put(new CorrIntervalCacheKey(corrInterval.getId()), this, callParameters, corrInterval);
 	}
@@ -71,7 +71,7 @@ public class CorrIntervalPlugin extends CachePlugin {
 	@Override
 	public void callbackGetCompleted(Object listener, int commandId, Object result) {
 		if (listener instanceof CorrIntervalCacheCorrIntervalGetListener) {
-			((CorrIntervalCacheCorrIntervalGetListener) listener).corrIntervalGetCompleted(commandId, (CorrIntervalV1) result);
+			((CorrIntervalCacheCorrIntervalGetListener) listener).corrIntervalGetCompleted(commandId, (CorrIntervalV2) result);
 		}
 	}
 
@@ -99,7 +99,7 @@ public class CorrIntervalPlugin extends CachePlugin {
 		if (event instanceof CorrIntervalsUpdated) {
 			CorrIntervalsUpdated corrIntervalsUpdated = (CorrIntervalsUpdated) event;
 
-			for (CorrIntervalV1 corrInterval : corrIntervalsUpdated.getCorrIntervals()) {
+			for (CorrIntervalV2 corrInterval : corrIntervalsUpdated.getCorrIntervals()) {
 				CacheKey cacheKey = new CorrIntervalCacheKey(corrInterval.getId());
 
 				if (cache.containsKey(cacheKey)) {
@@ -115,7 +115,7 @@ public class CorrIntervalPlugin extends CachePlugin {
 	@Override
 	public void callbackUpdated(Object listener, int commandId, Object updated) {
 		if (listener instanceof CorrIntervalCacheCorrIntervalGetListener) {
-			((CorrIntervalCacheCorrIntervalGetListener) listener).corrIntervalUpdated(commandId, (CorrIntervalV1) updated);
+			((CorrIntervalCacheCorrIntervalGetListener) listener).corrIntervalUpdated(commandId, (CorrIntervalV2) updated);
 		}
 	}
 
@@ -127,7 +127,8 @@ public class CorrIntervalPlugin extends CachePlugin {
 	@Override
 	public int saveData(AbstractCache abstractCache, Object[] parameters) {
 		CorrIntervalUpdate corrIntervalUpdate = new CorrIntervalUpdate();
-		corrIntervalUpdate.setCorrInterval((CorrIntervalV1) parameters[0]);
+		corrIntervalUpdate.setCorrInterval((CorrIntervalV2) parameters[0]);
+		corrIntervalUpdate.setConfirmed((Boolean) parameters[1]);
 
 		Processor processor = ProcessorManager.getInstance().getProcessor();
 		processor.process(corrIntervalUpdate, LoginInfoCache.getInstance().getAuthenticationObjects(), abstractCache);
@@ -152,7 +153,9 @@ public class CorrIntervalPlugin extends CachePlugin {
 	
 	@Override
 	public void callbackVerifyAndResend(Object listener, int commandId, String message) {
-		assert(false);
+		if (listener instanceof CorrIntervalCacheCorrIntervalSaveListener) {
+			((CorrIntervalCacheCorrIntervalSaveListener) listener).corrIntervalRequestResend(commandId, message);
+		}
 	}
 
 	@Override

@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -36,7 +36,7 @@ import org.easotope.framework.dbcore.cmdprocessors.Processor;
 import org.easotope.framework.dbcore.cmdprocessors.ProcessorManager;
 import org.easotope.shared.admin.events.MassSpecUpdated;
 import org.easotope.shared.analysis.events.CorrIntervalsUpdated;
-import org.easotope.shared.analysis.tables.CorrIntervalV1;
+import org.easotope.shared.analysis.tables.CorrIntervalV2;
 import org.easotope.shared.commands.CorrIntervalListGet;
 import org.easotope.shared.core.cache.AbstractCache;
 import org.easotope.shared.core.cache.CacheHashMap;
@@ -71,9 +71,10 @@ public class CorrIntervalListPlugin extends CachePlugin {
 		HashMap<Integer,int[]> selectedDataAnalysisList = corrIntervalListGet.getSelectedDataAnalysisList();
 		HashMap<Integer,Integer> batchDelimiterList = corrIntervalListGet.getBatchDelimiterList();
 		HashMap<Integer,Integer[]> channelToMZX10List = corrIntervalListGet.getChannelToMZX10List();
+		HashMap<Integer,Boolean> sessionsFromRunsList = corrIntervalListGet.getSessionsFromRunsList();
 
 		for (Integer id : validFromList.keySet()) {
-			corrIntervalList.put(id, new CorrIntervalListItem(validFromList.get(id), selectedDataAnalysisList.get(id), batchDelimiterList.get(id), channelToMZX10List.get(id)));
+			corrIntervalList.put(id, new CorrIntervalListItem(validFromList.get(id), selectedDataAnalysisList.get(id), batchDelimiterList.get(id), channelToMZX10List.get(id), sessionsFromRunsList.get(id)));
 		}
 
 		cache.put(new CorrIntervalListCacheKey(corrIntervalListGet.getMassSpecId()), this, callParameters, corrIntervalList);
@@ -119,7 +120,7 @@ public class CorrIntervalListPlugin extends CachePlugin {
 				newCorrIntervalList.setMassSpecId(corrIntervalsUpdated.getMassSpecId());
 
 				HashSet<Integer> updatedCorrIntervalIds = new HashSet<Integer>();
-				for (CorrIntervalV1 corrInterval : corrIntervalsUpdated.getCorrIntervals()) {
+				for (CorrIntervalV2 corrInterval : corrIntervalsUpdated.getCorrIntervals()) {
 					updatedCorrIntervalIds.add(corrInterval.getId());
 				}
 
@@ -130,8 +131,8 @@ public class CorrIntervalListPlugin extends CachePlugin {
 					}
 				}
 
-				for (CorrIntervalV1 corrInterval : corrIntervalsUpdated.getCorrIntervals()) {
-					newCorrIntervalList.put(corrInterval.getId(), new CorrIntervalListItem(corrInterval.getValidFrom(), corrInterval.getDataAnalysis(), corrInterval.getBatchDelimiter(), corrInterval.getChannelToMzX10()));
+				for (CorrIntervalV2 corrInterval : corrIntervalsUpdated.getCorrIntervals()) {
+					newCorrIntervalList.put(corrInterval.getId(), new CorrIntervalListItem(corrInterval.getValidFrom(), corrInterval.getDataAnalysis(), corrInterval.getBatchDelimiter(), corrInterval.getChannelToMzX10(), corrInterval.isSessionsFromRuns()));
 				}
 
 				CacheKey oldCacheKey = cache.update(cacheKey, newCorrIntervalList);

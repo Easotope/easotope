@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -31,7 +31,7 @@ import java.util.Hashtable;
 
 import org.easotope.framework.commands.Command;
 import org.easotope.framework.dbcore.util.RawFileManager;
-import org.easotope.shared.analysis.tables.CorrIntervalV1;
+import org.easotope.shared.analysis.tables.CorrIntervalV2;
 
 import com.j256.ormlite.dao.Dao;
 import com.j256.ormlite.dao.DaoManager;
@@ -41,7 +41,7 @@ public class CorrIntervalGet extends Command {
 	private static final long serialVersionUID = 1L;
 
 	private int corrIntervalId;
-	private CorrIntervalV1 corrInterval = null;
+	private CorrIntervalV2 corrInterval = null;
 
 	@Override
 	public boolean authenticate(ConnectionSource connectionSource, RawFileManager rawFileManager, Hashtable<String, Object> authenticationObjects) throws Exception {
@@ -50,7 +50,7 @@ public class CorrIntervalGet extends Command {
 
 	@Override
 	public void execute(ConnectionSource connectionSource, RawFileManager rawFileManager, Hashtable<String,Object> authenticationObjects) throws Exception {
-		Dao<CorrIntervalV1,Integer> corrIntervalDao = DaoManager.createDao(connectionSource, CorrIntervalV1.class);
+		Dao<CorrIntervalV2,Integer> corrIntervalDao = DaoManager.createDao(connectionSource, CorrIntervalV2.class);
 		corrInterval = corrIntervalDao.queryForId(corrIntervalId);
 	}
 
@@ -62,7 +62,7 @@ public class CorrIntervalGet extends Command {
 		this.corrIntervalId = corrIntervalId;
 	}
 
-	public CorrIntervalV1 getCorrInterval() {
+	public CorrIntervalV2 getCorrInterval() {
 		return corrInterval;
 	}
 }

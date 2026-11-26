@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -41,12 +41,12 @@ import org.easotope.shared.analysis.execute.StepCalculator;
 import org.easotope.shared.analysis.execute.dependency.DependencyPlugin.PluginState;
 import org.easotope.shared.core.cache.AbstractCache;
 import org.easotope.shared.core.cache.GenericCacheObjectListener;
-import org.easotope.shared.rawdata.tables.ReplicateV1;
+import org.easotope.shared.rawdata.tables.ReplicateV2;
 import org.eclipse.swt.widgets.Display;
 
 public abstract class DependencyManager implements GenericCacheObjectListener {
 	private Display display;
-	private ReplicateV1 replicate;
+	private ReplicateV2 replicate;
 	private StepCalculator stepCalculator;
 	private boolean isNoLongerValid = false;
 	private boolean hasErrors = false;
@@ -87,7 +87,7 @@ public abstract class DependencyManager implements GenericCacheObjectListener {
 		return dependencyPlugins;
 	}
 
-	public ReplicateV1 getReplicate() {
+	public ReplicateV2 getReplicate() {
 		return replicate;
 	}
 
@@ -95,7 +95,7 @@ public abstract class DependencyManager implements GenericCacheObjectListener {
 		return stepCalculator;
 	}
 
-	public void execute(ReplicateV1 replicate, StepCalculator stepCalculator) {
+	public void execute(ReplicateV2 replicate, StepCalculator stepCalculator) {
 		Log.getInstance().log(Level.DEBUG, this, "setting and executing");
 
 		this.replicate = replicate;

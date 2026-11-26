@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -40,6 +40,7 @@ import org.easotope.client.core.part.ChainedPart;
 import org.easotope.client.core.part.EditorComposite;
 import org.easotope.client.core.widgets.VButton;
 import org.easotope.client.core.widgets.VText;
+import org.easotope.framework.dbcore.DatabaseConstants;
 import org.easotope.framework.dbcore.tables.User;
 import org.easotope.shared.admin.cache.user.UserCache;
 import org.easotope.shared.admin.cache.user.user.UserCacheUserGetListener;
@@ -156,7 +157,7 @@ public class UserComposite extends EditorComposite implements UserCacheUserGetLi
 		gridData = new GridData();
 		gridData.widthHint = GuiConstants.SHORT_TEXT_INPUT_WIDTH;
 		fullName.setLayoutData(gridData);
-		fullName.setTextLimit(GuiConstants.LONG_TEXT_INPUT_LIMIT);
+		fullName.setTextLimit(DatabaseConstants.MAX_STRING_LENGTH);
 		fullName.addListener(SWT.KeyUp, new LoggingAdaptor() {
 			@Override
 			public void loggingHandleEvent(Event event) {

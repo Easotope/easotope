@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -31,11 +31,14 @@ import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.Set;
 
 import org.easotope.shared.admin.tables.AcidTemp;
 import org.easotope.shared.admin.tables.Standard;
 import org.easotope.shared.analysis.execute.RepStepCalculator;
+import org.easotope.shared.analysis.execute.StandardTable;
+import org.easotope.shared.analysis.execute.StandardTable.StandardWindow;
 import org.easotope.shared.analysis.execute.dependency.DependencyManager;
 import org.easotope.shared.analysis.repstep.superclass.etf.dependencies.Dependencies;
 import org.easotope.shared.analysis.tables.RepStep;
@@ -102,71 +105,59 @@ public abstract class Calculator extends RepStepCalculator {
 	public void calculate(ReplicatePad[] replicatePads, int padNumber, DependencyManager dependencyManager) throws EasotopeStepException {
 		Dependencies dependencies = (Dependencies) dependencyManager;
 		HashMap<Integer,Standard> standardIdToStandard = new HashMap<Integer,Standard>();
-
 		Standard[] standards = dependencies.getStandards();
+
 		for (int i=0; i<standards.length; i++) {
 			standardIdToStandard.put(standards[i].getId(), standards[i]);
 		}
 
+		StandardTable standardTable = getStandardTable(replicatePads, new EtfStandardVerifier(standardIdToStandard.keySet(), getAcidTemperature()), new String[] { getInputStandardCorrectorLabel(), getInputStandardPreCorrecteeLabel(), getInputStandardPostCorrecteeLabel() });
+		StandardWindow window = standardTable.getWindow(padNumber, getWindowType(), getMinNumStandardsBeforeAFter());
+		int[] usable = window.getUsable();
+		int[] disabled = window.getDisabled();
+
+		// The verifier doesn't require a post-correction value, and building the graph points always
+		// unboxed it: a standard in the window without one fails the step, with or without graph data.
+		for (int[] standardPadNumbers : new int[][] { usable, disabled }) {
+			for (int standardPadNumber : standardPadNumbers) {
+				if (standardTable.getValue(standardPadNumber, 2) == null) {
+					throw new NullPointerException();
+				}
+			}
+		}
+
 		HashMap<Integer,AverageLine> standardIdToAverageLines = new HashMap<Integer,AverageLine>();
-		ArrayList<GraphPoint> standardGraphPoints = new ArrayList<GraphPoint>();
-		ArrayList<ConnectingLine> connectingLines = new ArrayList<ConnectingLine>();
-		HashSet<GraphPoint> standardPostNonlinearityGraphPoints = new HashSet<GraphPoint>();
 
-		StandardReplicatePads standardReplicatePads = getStandardReplicatePads(replicatePads, padNumber, getWindowType(), getMinNumStandardsBeforeAFter(), new EtfStandardVerifier(standardIdToStandard.keySet(), getAcidTemperature()));
-
-		for (ReplicatePad replicatePad : standardReplicatePads.getUsable()) {
-			Double standardCorrector = getDouble(replicatePad, getInputStandardCorrectorLabel());
-			Double standardPreCorrectee = getDouble(replicatePad, getInputStandardPreCorrecteeLabel());
-			Double standardPostCorrectee = getDouble(replicatePad, getInputStandardPostCorrecteeLabel());
-
-			int sourceId = replicatePad.getSourceId();
-			Standard standard = standardIdToStandard.get(sourceId);
-
-			int replicateId = replicatePad.getReplicateId();
-			long date = replicatePad.getDate();
-			int colorId = standard.getColorId();
-			int shapeId = standard.getShapeId();
-
-			if (getAverageStandardsFirst()) {
+		if (getAverageStandardsFirst()) {
+			for (int standardPadNumber : usable) {
+				int sourceId = standardTable.getReplicatePad(standardPadNumber).getSourceId();
 				AverageLine tempAverageLine = standardIdToAverageLines.get(sourceId);
 
 				if (tempAverageLine == null) {
-					tempAverageLine = new AverageLine(colorId);
+					tempAverageLine = new AverageLine(standardIdToStandard.get(sourceId).getColorId());
 					standardIdToAverageLines.put(sourceId, tempAverageLine);
 				}
 
-				tempAverageLine.addNumber(standardPostCorrectee);
+				tempAverageLine.addNumber(standardTable.getValue(standardPadNumber, 2));
+			}
+		}
+
+		// Stored before the configuration check below can fail the step: a failing replicate still shows them.
+		if (isGraphDataWanted()) {
+			ArrayList<GraphPoint> standardGraphPoints = new ArrayList<GraphPoint>();
+			ArrayList<ConnectingLine> connectingLines = new ArrayList<ConnectingLine>();
+
+			for (int standardPadNumber : usable) {
+				addStandardGraphData(standardTable, standardPadNumber, standardIdToStandard, false, standardGraphPoints, connectingLines);
 			}
 
-			standardGraphPoints.add(new GraphPoint(replicateId, sourceId, date, standard.getName(), standardCorrector, standardPreCorrectee, colorId, shapeId, false));
+			for (int standardPadNumber : disabled) {
+				addStandardGraphData(standardTable, standardPadNumber, standardIdToStandard, true, standardGraphPoints, connectingLines);
+			}
 
-			GraphPoint graphPoint = new GraphPoint(replicateId, sourceId, date, standard.getName(), 0.0d, standardPostCorrectee, colorId, shapeId, false);
-			standardGraphPoints.add(graphPoint);
-			standardPostNonlinearityGraphPoints.add(graphPoint);
-
-			connectingLines.add(new ConnectingLine(standardCorrector, standardPreCorrectee, 0.0d, standardPostCorrectee, colorId, false));
+			replicatePads[padNumber].setVolatileData(getVolatiles().getVolatileDataStandardGraphPointsKey(), standardGraphPoints);
+			replicatePads[padNumber].setVolatileData(getVolatiles().getVolatileDataConnectingLines(), connectingLines);
 		}
-
-		for (ReplicatePad replicatePad : standardReplicatePads.getDisabled()) {
-			Double standardCorrector = getDouble(replicatePad, getInputStandardCorrectorLabel());
-			Double standardPreCorrectee = getDouble(replicatePad, getInputStandardPreCorrecteeLabel());
-			Double standardPostCorrectee = getDouble(replicatePad, getInputStandardPostCorrecteeLabel());
-
-			int replicateId = replicatePad.getReplicateId();
-			int sourceId = replicatePad.getSourceId();
-			Standard standard = standardIdToStandard.get(sourceId);
-			long date = replicatePad.getDate();
-			int colorId = standard.getColorId();
-			int shapeId = standard.getShapeId();
-
-			standardGraphPoints.add(new GraphPoint(replicateId, sourceId, date, standard.getName(), standardCorrector, standardPreCorrectee, colorId, shapeId, true));
-			standardGraphPoints.add(new GraphPoint(replicateId, sourceId, date, standard.getName(), 0.0d, standardPostCorrectee, colorId, shapeId, true));
-			connectingLines.add(new ConnectingLine(standardCorrector, standardPreCorrectee, 0.0d, standardPostCorrectee, colorId, true));
-		}
-
-		replicatePads[padNumber].setVolatileData(getVolatiles().getVolatileDataStandardGraphPointsKey(), standardGraphPoints);
-		replicatePads[padNumber].setVolatileData(getVolatiles().getVolatileDataConnectingLines(), connectingLines);
 
 		AcidTemp[] acidTemps = dependencies.getAcidTemps();
 		HashMap<Integer,Double> standardIdToKnownValueNoAcidCorr = new HashMap<Integer,Double>();
@@ -179,7 +170,6 @@ public abstract class Calculator extends RepStepCalculator {
 				double knownValue = standard.getValues().get(getStandardParameter()).getValue();
 				double alpha = acidTemp == null ? 0.0d : acidTemp.getValues().get(getAcidTempParameter()).getValue();
 				double knownValueNoAcidCorr = knownValue - alpha;
-
 				standardIdToKnownValueNoAcidCorr.put(standard.getId(), knownValueNoAcidCorr);
 
 			} catch (Exception e) {
@@ -188,53 +178,59 @@ public abstract class Calculator extends RepStepCalculator {
 		}
 
 		LinearRegression regression = new LinearRegression(!getAverageStandardsFirst());
-		HashSet<GraphPoint> etfGraphPoints = new HashSet<GraphPoint>();
 
 		if (getAverageStandardsFirst()) {
 			for (int standardId : standardIdToAverageLines.keySet()) {
-				Standard standard = standardIdToStandard.get(standardId);
-
 				if (!standardIdToKnownValueNoAcidCorr.containsKey(standardId)) {
-					String message = MessageFormat.format(getStandardNotConfiguredLabel(), standard.getName());
+					String message = MessageFormat.format(getStandardNotConfiguredLabel(), standardIdToStandard.get(standardId).getName());
 					throw new EasotopeStepException(message);
 				}
 
-				AverageLine line = standardIdToAverageLines.get(standardId);
-				double x = line.getIntercept();
-				double y = standardIdToKnownValueNoAcidCorr.get(standardId);
-				regression.addCoordinate(x, y);
-
-				etfGraphPoints.add(new GraphPoint(-1, -1, -1, standard.getName(), x, y, standard.getColorId(), standard.getShapeId(), false));
+				regression.addCoordinate(standardIdToAverageLines.get(standardId).getIntercept(), standardIdToKnownValueNoAcidCorr.get(standardId));
 			}
+
 		} else {
-			for (GraphPoint graphPoint : standardPostNonlinearityGraphPoints) {
-				int standardId = graphPoint.getStandardId();
-				Standard standard = standardIdToStandard.get(standardId);
+			for (int standardPadNumber : usable) {
+				int standardId = standardTable.getReplicatePad(standardPadNumber).getSourceId();
 
 				if (!standardIdToKnownValueNoAcidCorr.containsKey(standardId)) {
-					String message = MessageFormat.format(getStandardNotConfiguredLabel(), standard.getName());
+					String message = MessageFormat.format(getStandardNotConfiguredLabel(), standardIdToStandard.get(standardId).getName());
 					throw new EasotopeStepException(message);
 				}
 
-				double x = graphPoint.getY();
-				double y = standardIdToKnownValueNoAcidCorr.get(standardId);
-
-				int replicateId = graphPoint.getReplicateId();
-				long date = graphPoint.getDate();
-				boolean disabled = graphPoint.getDisabled();
-
-				if (!disabled) {
-					regression.addCoordinate(x, y);
-				}
-
-				etfGraphPoints.add(new GraphPoint(replicateId, standardId, date, standard.getName(), x, y, standard.getColorId(), standard.getShapeId(), disabled));					
+				regression.addCoordinate(standardTable.getValue(standardPadNumber, 2), standardIdToKnownValueNoAcidCorr.get(standardId));
 			}
 		}
 
-		replicatePads[padNumber].setVolatileData(getVolatiles().getVolatileDataEtfGraphPointsKey(), etfGraphPoints);
+		HashSet<GraphPoint> etfGraphPoints = null;
+
+		// Stored before the target's DISABLED flag is unboxed below, which can fail the step.
+		if (isGraphDataWanted()) {
+			etfGraphPoints = new LinkedHashSet<GraphPoint>();
+
+			if (getAverageStandardsFirst()) {
+				for (int standardId : standardIdToAverageLines.keySet()) {
+					Standard standard = standardIdToStandard.get(standardId);
+					etfGraphPoints.add(new GraphPoint(-1, -1, -1, standard.getName(), standardIdToAverageLines.get(standardId).getIntercept(), standardIdToKnownValueNoAcidCorr.get(standardId), standard.getColorId(), standard.getShapeId(), false));
+				}
+
+			} else {
+				for (int standardPadNumber : usable) {
+					ReplicatePad replicatePad = standardTable.getReplicatePad(standardPadNumber);
+					int standardId = replicatePad.getSourceId();
+					Standard standard = standardIdToStandard.get(standardId);
+					etfGraphPoints.add(new GraphPoint(replicatePad.getReplicateId(), standardId, replicatePad.getDate(), standard.getName(), standardTable.getValue(standardPadNumber, 2), standardIdToKnownValueNoAcidCorr.get(standardId), standard.getColorId(), standard.getShapeId(), false));
+				}
+			}
+
+			replicatePads[padNumber].setVolatileData(getVolatiles().getVolatileDataEtfGraphPointsKey(), etfGraphPoints);
+
+			if (!regression.isInvalid()) {
+				replicatePads[padNumber].setVolatileData(getVolatiles().getVolatileDataEtfRegressionKey(), regression);
+			}
+		}
 
 		if (!regression.isInvalid()) {
-			replicatePads[padNumber].setVolatileData(getVolatiles().getVolatileDataEtfRegressionKey(), regression);
 			replicatePads[padNumber].setValue(labelToColumnName(getOutputEtfSlopeLabel()), regression.getSlope());
 			replicatePads[padNumber].setValue(labelToColumnName(getOutputEtfInterceptLabel()), regression.getIntercept());
 		} else {
@@ -246,14 +242,28 @@ public abstract class Calculator extends RepStepCalculator {
 
 		if (value != null && !regression.isInvalid()) {
 			double y = regression.getSlope() * value + regression.getIntercept();
-			int replicateId = replicatePads[padNumber].getReplicateId();
-			long replicateDate = replicatePads[padNumber].getDate();
 			boolean isDisabled = (Boolean) replicatePads[padNumber].getValue(Pad.DISABLED);
-			etfGraphPoints.add(new GraphPoint(replicateId, -1, replicateDate, null, value, y, -1, -1, isDisabled));
+
+			if (isGraphDataWanted()) {
+				etfGraphPoints.add(new GraphPoint(replicatePads[padNumber].getReplicateId(), -1, replicatePads[padNumber].getDate(), null, value, y, -1, -1, isDisabled));
+			}
+
 			value = y;
 		}
 
-	    replicatePads[padNumber].setValue(labelToColumnName(getOutputLabel()), value);
+		replicatePads[padNumber].setValue(labelToColumnName(getOutputLabel()), value);
+	}
+
+	private void addStandardGraphData(StandardTable standardTable, int standardPadNumber, HashMap<Integer,Standard> standardIdToStandard, boolean disabled, ArrayList<GraphPoint> standardGraphPoints, ArrayList<ConnectingLine> connectingLines) {
+		ReplicatePad replicatePad = standardTable.getReplicatePad(standardPadNumber);
+		Standard standard = standardIdToStandard.get(replicatePad.getSourceId());
+		double standardCorrector = standardTable.getValue(standardPadNumber, 0);
+		double standardPreCorrectee = standardTable.getValue(standardPadNumber, 1);
+		double standardPostCorrectee = standardTable.getValue(standardPadNumber, 2);
+
+		standardGraphPoints.add(new GraphPoint(replicatePad.getReplicateId(), replicatePad.getSourceId(), replicatePad.getDate(), standard.getName(), standardCorrector, standardPreCorrectee, standard.getColorId(), standard.getShapeId(), disabled));
+		standardGraphPoints.add(new GraphPoint(replicatePad.getReplicateId(), replicatePad.getSourceId(), replicatePad.getDate(), standard.getName(), 0.0d, standardPostCorrectee, standard.getColorId(), standard.getShapeId(), disabled));
+		connectingLines.add(new ConnectingLine(standardCorrector, standardPreCorrectee, 0.0d, standardPostCorrectee, standard.getColorId(), disabled));
 	}
 
 	public class GraphPoint {

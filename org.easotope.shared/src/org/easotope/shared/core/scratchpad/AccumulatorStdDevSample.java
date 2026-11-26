@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -28,13 +28,10 @@
 package org.easotope.shared.core.scratchpad;
 
 public class AccumulatorStdDevSample {
-	private Accumulator accumulator;
-
 	private Pad owningPad;
 	private String accumulatorColumn;
 
 	AccumulatorStdDevSample(Accumulator accumulator) {
-		this.accumulator = accumulator;
 		owningPad = accumulator.getOwningPad();
 		accumulatorColumn = accumulator.getProperty();
 	}
@@ -48,12 +45,9 @@ public class AccumulatorStdDevSample {
 		return accumulatorColumn;
 	}
 
+	// Looked up on every call, not kept: trimChildrenToLevel replaces the Accumulator with a frozen copy.
 	public double getValue() {
-		if (accumulator == null) {
-			accumulator = (Accumulator) owningPad.getValue(accumulatorColumn);
-		}
-
-		return accumulator.getAccumulatedValues()[1];
+		return ((Accumulator) owningPad.getValue(accumulatorColumn)).getAccumulatedValues()[1];
 	}
 
 	@Override

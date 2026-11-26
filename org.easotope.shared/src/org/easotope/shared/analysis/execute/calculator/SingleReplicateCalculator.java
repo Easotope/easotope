@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -46,7 +46,7 @@ import org.easotope.shared.core.scratchpad.Pad;
 import org.easotope.shared.core.scratchpad.Pad.Status;
 import org.easotope.shared.core.scratchpad.ReplicatePad;
 import org.easotope.shared.core.scratchpad.ScratchPad;
-import org.easotope.shared.rawdata.tables.ReplicateV1;
+import org.easotope.shared.rawdata.tables.ReplicateV2;
 
 public class SingleReplicateCalculator extends AnalysisCalculator implements DependencyManagerListener {
 	private enum State { ValidateNumbers, FetchDependency, Execute, IncrementNumbers, Terminating, Finished };
@@ -173,13 +173,14 @@ public class SingleReplicateCalculator extends AnalysisCalculator implements Dep
 					Log.getInstance().log(Level.DEBUG, this, "State: FetchDependency");
 
 					currentNode = (RepStepCalculator) dataAnalysisWithParameters.getStepCalculators()[currentNodeNumber];
+					currentNode.resetStepCache();
 					DependencyManager dependencyManager = currentNode.getDependencyManager(replicatePadArray, padToCalculateIndex);
 
 					state = State.Execute;
 					dependencyManagers.add(dependencyManager);
 
 					if (dependencyManager != null) {
-						dependencyManager.execute((ReplicateV1) replicatePadArray[padToCalculateIndex].getVolatileData(AnalysisConstants.VOLATILE_DATA_REPLICATE), currentNode);
+						dependencyManager.execute((ReplicateV2) replicatePadArray[padToCalculateIndex].getVolatileData(AnalysisConstants.VOLATILE_DATA_REPLICATE), currentNode);
 						dependencyManager.addListener(this);
 
 						if (!dependencyManager.allDependenciesAreLoaded()) {

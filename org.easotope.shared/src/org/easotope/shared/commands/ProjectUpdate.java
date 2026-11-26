@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -38,9 +38,10 @@ import org.easotope.shared.Messages;
 import org.easotope.shared.core.AuthenticationKeys;
 import org.easotope.shared.core.events.UserNameUpdated;
 import org.easotope.shared.core.tables.Permissions;
+import org.easotope.shared.rawdata.InitialRepPadStore;
 import org.easotope.shared.rawdata.events.ProjectUpdated;
 import org.easotope.shared.rawdata.tables.Project;
-import org.easotope.shared.rawdata.tables.ReplicateV1;
+import org.easotope.shared.rawdata.tables.ReplicateV2;
 import org.easotope.shared.rawdata.tables.Sample;
 
 import com.j256.ormlite.dao.Dao;
@@ -70,7 +71,7 @@ public class ProjectUpdate extends Command {
 	public void execute(ConnectionSource connectionSource, RawFileManager rawFileManager, Hashtable<String,Object> authenticationObjects) throws Exception {
 		Dao<Project,Integer> projectDao = DaoManager.createDao(connectionSource, Project.class);
 		Dao<Sample,Integer> sampleDao = DaoManager.createDao(connectionSource, Sample.class);
-		Dao<ReplicateV1,Integer> replicateDao = DaoManager.createDao(connectionSource, ReplicateV1.class);
+		Dao<ReplicateV2,Integer> replicateDao = DaoManager.createDao(connectionSource, ReplicateV2.class);
 
 		int oldUserId = DatabaseConstants.EMPTY_DB_ID;
 		boolean oldUserHasChildren = false;
@@ -105,11 +106,12 @@ public class ProjectUpdate extends Command {
 					sample.setUserId(project.getUserId());
 					sampleDao.update(sample);
 
-					for (ReplicateV1 replicate : replicateDao.queryForEq(ReplicateV1.SAMPLEID_FIELD_NAME, sample.getId())) {
+					for (ReplicateV2 replicate : replicateDao.queryForEq(ReplicateV2.SAMPLEID_FIELD_NAME, sample.getId())) {
 						reassignedReplicateIds.add(replicate.getId());
 
 						replicate.setUserId(project.getUserId());
 						replicateDao.update(replicate);
+						InitialRepPadStore.remove(connectionSource, replicate.getId());
 					}
 				}
 			}

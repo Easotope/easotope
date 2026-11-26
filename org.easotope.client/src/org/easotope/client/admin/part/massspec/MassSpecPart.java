@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -71,7 +71,7 @@ public class MassSpecPart extends ChainedPart {
 		formData.top = new FormAttachment(0);
 		formData.left = new FormAttachment(0);
 		formData.right = new FormAttachment(0, 160);
-		formData.bottom = new FormAttachment(100);
+		formData.bottom = new FormAttachment(50);
 		massSpecSelectorComposite.setLayoutData(formData);
 
 		massSpecComposite = new MassSpecComposite(this, getParent(), SWT.NONE);
@@ -79,32 +79,32 @@ public class MassSpecPart extends ChainedPart {
 		formData.top = new FormAttachment(0);
 		formData.left = new FormAttachment(massSpecSelectorComposite);
 		formData.right = new FormAttachment(50);
-		formData.bottom = new FormAttachment(100);
+		formData.bottom = new FormAttachment(50);
 		massSpecComposite.setLayoutData(formData);
 
 		massSpecSelectorComposite.addChild(massSpecComposite);
 
 		refGasSelectorComposite = new RefGasSelectComposite(this, getParent(), SWT.NONE);
 		formData = new FormData();
-		formData.top = new FormAttachment(0);
-		formData.left = new FormAttachment(massSpecComposite);
-		formData.right = new FormAttachment(massSpecComposite, 160, SWT.RIGHT);
-		formData.bottom = new FormAttachment(50);
+		formData.top = new FormAttachment(massSpecSelectorComposite);
+		formData.left = new FormAttachment(0);
+		formData.right = new FormAttachment(0, 160);
+		formData.bottom = new FormAttachment(100);
 		refGasSelectorComposite.setLayoutData(formData);
 
 		refGasComposite = new RefGasComposite(this, getParent(), SWT.NONE);
 		formData = new FormData();
-		formData.top = new FormAttachment(0);
+		formData.top = new FormAttachment(massSpecComposite);
 		formData.left = new FormAttachment(refGasSelectorComposite);
-		formData.right = new FormAttachment(100);
-		formData.bottom = new FormAttachment(50);
+		formData.right = new FormAttachment(50);
+		formData.bottom = new FormAttachment(100);
 		refGasComposite.setLayoutData(formData);
 
 		refGasSelectorComposite.addChild(refGasComposite);
 
 		corrIntervalSelectorComposite = new CorrIntervalSelectComposite(this, getParent(), SWT.NONE);
 		formData = new FormData();
-		formData.top = new FormAttachment(refGasSelectorComposite);
+		formData.top = new FormAttachment(0);
 		formData.left = new FormAttachment(massSpecComposite);
 		formData.right = new FormAttachment(massSpecComposite, 160, SWT.RIGHT);
 		formData.bottom = new FormAttachment(100);
@@ -112,7 +112,7 @@ public class MassSpecPart extends ChainedPart {
 
 		corrIntervalComposite = new CorrIntervalComposite(this, getParent(), SWT.NONE);
 		formData = new FormData();
-		formData.top = new FormAttachment(refGasComposite);
+		formData.top = new FormAttachment(0);
 		formData.left = new FormAttachment(corrIntervalSelectorComposite);
 		formData.right = new FormAttachment(100);
 		formData.bottom = new FormAttachment(100);

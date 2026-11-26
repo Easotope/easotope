@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -107,10 +107,11 @@ public class Calculator extends RepStepCalculator {
     		}
     	}
 
+    	replicatePad.setValue(InputParameter.Run.toString(), dependencyManager.getReplicate().getRun());
+
     	InputParameter[] inputParameters = {
     		InputParameter.Identifier_1,
     		InputParameter.Identifier_2,
-    		InputParameter.Run,
     		InputParameter.Sample_Name
     	};
 

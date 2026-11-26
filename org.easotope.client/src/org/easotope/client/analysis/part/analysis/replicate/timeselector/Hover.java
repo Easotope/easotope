@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -35,11 +35,13 @@ import org.easotope.client.analysis.part.analysis.replicate.timeselector.YAxisTy
 import org.easotope.client.core.ColorCache;
 import org.easotope.framework.dbcore.DatabaseConstants;
 import org.easotope.shared.admin.cache.user.userlist.UserList;
-import org.easotope.shared.analysis.cache.corrinterval.corrintervallist.CorrIntervalListItem;
+import org.easotope.shared.admin.cache.user.userlist.UserListItem;
+import org.easotope.shared.analysis.cache.timeline.TimelineCorrInterval;
+import org.easotope.shared.analysis.cache.timeline.TimelineReplicate;
+import org.easotope.shared.analysis.cache.timeline.TimelineScan;
+import org.easotope.shared.analysis.cache.timeline.TimelineSession;
 import org.easotope.shared.core.DateFormat;
 import org.easotope.shared.core.cache.logininfo.LoginInfoCache;
-import org.easotope.shared.rawdata.cache.input.replicatelist.ReplicateListItem;
-import org.easotope.shared.rawdata.cache.input.scanlist.ScanListItem;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.graphics.Font;
 import org.eclipse.swt.graphics.GC;
@@ -50,9 +52,10 @@ public class Hover {
 	private YAxisTypes yAxisTypes;
 
 	private ItemType itemType = ItemType.NONE;
-	private ReplicateListItem replicateListItem;
-	private ScanListItem scanListItem;
-	private CorrIntervalListItem corrIntervalListItem;
+	private TimelineReplicate replicate;
+	private TimelineScan scan;
+	private TimelineCorrInterval corrInterval;
+	private TimelineSession session;
 
 	private HashMap<Integer,String> standardIdToName = new HashMap<Integer,String>();
 	private UserList userList = null;
@@ -74,9 +77,10 @@ public class Hover {
 
 	void setHoverObject() {
 		this.itemType = findObject.getItemType();
-		this.replicateListItem = findObject.getReplicateListItem();
-		this.scanListItem = findObject.getScanListItem();
-		this.corrIntervalListItem = findObject.getCorrIntervalListItem();
+		this.replicate = findObject.getReplicate();
+		this.scan = findObject.getScan();
+		this.corrInterval = findObject.getCorrInterval();
+		this.session = findObject.getSession();
 	}
 
 	void reset() {
@@ -90,18 +94,18 @@ public class Hover {
 
 		String text = "";
 
-		for (String string : getDisplayInfo(replicateListItem, scanListItem, corrIntervalListItem)) {
+		for (String string : getDisplayInfo(replicate, scan, corrInterval, session)) {
 			text += text.isEmpty() ? string : "\n" + string;
 		}
 
 		long date;
 
 		if (itemType == ItemType.CORRINTERVAL) {
-			date = corrIntervalListItem.getDate();
+			date = (corrInterval != null) ? corrInterval.getValidFrom() : session.getValidFrom();
 		} else if (itemType == ItemType.SCAN) {
-			date = scanListItem.getDate();
+			date = scan.getDate();
 		} else {
-			date = replicateListItem.getDate();
+			date = replicate.getDate();
 		}
 
 		int mouseX = coordinateTransform.timeInMinutesToPixelX((int) (date / 1000 / 60));
@@ -164,45 +168,48 @@ public class Hover {
 		font.dispose();
 	}
 
-	ArrayList<String> getDisplayInfo(ReplicateListItem replicateListItem, ScanListItem scanListItem, CorrIntervalListItem corrIntervalListItem) {
+	ArrayList<String> getDisplayInfo(TimelineReplicate replicate, TimelineScan scan, TimelineCorrInterval corrInterval, TimelineSession session) {
 		ArrayList<String> list = new ArrayList<String>();
+		String timeZone = LoginInfoCache.getInstance().getPreferences().getTimeZoneId();
+		boolean showTimeZone = LoginInfoCache.getInstance().getPreferences().getShowTimeZone();
+		String disabledSuffix = " (" + Messages.hover_disabled + ")";
 
-		if (replicateListItem != null) {
-			if (replicateListItem.getSampleId() != DatabaseConstants.EMPTY_DB_ID) {
-				list.add(Messages.hover_sample + replicateListItem.getSampleName());
-				list.add(Messages.hover_user + ((userList != null) ? userList.get(replicateListItem.getUserId()).getName() : replicateListItem.getUserId()));
-				String timeZone = LoginInfoCache.getInstance().getPreferences().getTimeZoneId();
-				boolean showTimeZone = LoginInfoCache.getInstance().getPreferences().getShowTimeZone();
-				list.add(Messages.hover_time + DateFormat.format(replicateListItem.getDate(), timeZone, showTimeZone, false));
+		if (replicate != null) {
+			if (replicate.getSampleId() != DatabaseConstants.EMPTY_DB_ID) {
+				list.add(Messages.hover_sample + replicate.getSampleName() + (replicate.isDisabled() ? disabledSuffix : ""));
 
 			} else {
-				String standardName = standardIdToName.get(replicateListItem.getStandardId());
+				String standardName = standardIdToName.get(replicate.getStandardId());
 
 				if (standardName == null) {
-					standardName = String.valueOf(replicateListItem.getStandardId());
+					standardName = String.valueOf(replicate.getStandardId());
 				}
 
-				list.add(Messages.hover_standard + standardName);
-				list.add(Messages.hover_user + ((userList != null) ? userList.get(replicateListItem.getUserId()).getName() : replicateListItem.getUserId()));
-				String timeZone = LoginInfoCache.getInstance().getPreferences().getTimeZoneId();
-				boolean showTimeZone = LoginInfoCache.getInstance().getPreferences().getShowTimeZone();
-				list.add(Messages.hover_time + DateFormat.format(replicateListItem.getDate(), timeZone, showTimeZone, false));
+				list.add(Messages.hover_standard + standardName + (replicate.isDisabled() ? disabledSuffix : ""));
 			}
 
-		} else if (scanListItem != null) {
-			list.add(Messages.hover_scanTitle);
-			list.add(Messages.hover_user + ((userList != null) ? userList.get(scanListItem.getUserId()).getName() : scanListItem.getUserId()));
-			String timeZone = LoginInfoCache.getInstance().getPreferences().getTimeZoneId();
-			boolean showTimeZone = LoginInfoCache.getInstance().getPreferences().getShowTimeZone();
-			list.add(Messages.hover_time + DateFormat.format(scanListItem.getDate(), timeZone, showTimeZone, false));
+			list.add(Messages.hover_user + getUserName(replicate.getUserId()));
+			list.add(Messages.hover_time + DateFormat.format(replicate.getDate(), timeZone, showTimeZone, false));
 
-		} else if (corrIntervalListItem != null) {
+		} else if (scan != null) {
+			list.add(Messages.hover_scanTitle + (scan.isDisabled() ? disabledSuffix : ""));
+			list.add(Messages.hover_user + getUserName(scan.getUserId()));
+			list.add(Messages.hover_time + DateFormat.format(scan.getDate(), timeZone, showTimeZone, false));
+
+		} else if (corrInterval != null) {
 			list.add(Messages.hover_corrIntervalTitle);
-			String timeZone = LoginInfoCache.getInstance().getPreferences().getTimeZoneId();
-			boolean showTimeZone = LoginInfoCache.getInstance().getPreferences().getShowTimeZone();
-			list.add(Messages.hover_time + DateFormat.format(corrIntervalListItem.getDate(), timeZone, showTimeZone, false));
+			list.add(Messages.hover_time + DateFormat.format(corrInterval.getValidFrom(), timeZone, showTimeZone, false));
+
+		} else if (session != null) {
+			list.add(Messages.hover_sessionTitle);
+			list.add(Messages.hover_time + DateFormat.format(session.getValidFrom(), timeZone, showTimeZone, false));
 		}
 
 		return list;
+	}
+
+	private String getUserName(int userId) {
+		UserListItem userListItem = (userList != null) ? userList.get(userId) : null;
+		return (userListItem != null) ? userListItem.getName() : String.valueOf(userId);
 	}
 }

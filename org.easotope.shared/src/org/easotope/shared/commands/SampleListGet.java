@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -34,7 +34,7 @@ import org.easotope.framework.dbcore.DatabaseConstants;
 import org.easotope.framework.dbcore.util.RawFileManager;
 import org.easotope.shared.rawdata.cache.input.samplelist.SampleList;
 import org.easotope.shared.rawdata.cache.input.samplelist.SampleListItem;
-import org.easotope.shared.rawdata.tables.ReplicateV1;
+import org.easotope.shared.rawdata.tables.ReplicateV2;
 import org.easotope.shared.rawdata.tables.Sample;
 
 import com.j256.ormlite.dao.Dao;
@@ -62,7 +62,7 @@ public class SampleListGet extends Command {
 
 		GenericRawResults<Sample> rawResults = sampleDao.queryRaw(
 	         "select id from " + Sample.TABLE_NAME + " WHERE " + Sample.PROJECT_ID_FIELD_NAME + " = " + projectId + " AND " + 
-	         "EXISTS (select id from " + ReplicateV1.TABLE_NAME + " where " + Sample.TABLE_NAME + "." + Sample.ID_FIELD_NAME + " = " + ReplicateV1.TABLE_NAME + "." + ReplicateV1.SAMPLEID_FIELD_NAME + ")",
+	         "EXISTS (select id from " + ReplicateV2.TABLE_NAME + " where " + Sample.TABLE_NAME + "." + Sample.ID_FIELD_NAME + " = " + ReplicateV2.TABLE_NAME + "." + ReplicateV2.SAMPLEID_FIELD_NAME + ")",
 	         sampleDao.getRawRowMapper());
 
 		for (Sample sample : rawResults) {
@@ -71,7 +71,7 @@ public class SampleListGet extends Command {
 
 		rawResults = sampleDao.queryRaw(
 			"select id from " + Sample.TABLE_NAME + " WHERE " + Sample.PROJECT_ID_FIELD_NAME + " = " + projectId + " AND " + 
-			"NOT EXISTS (select id from " + ReplicateV1.TABLE_NAME + " where " + Sample.TABLE_NAME + "." + Sample.ID_FIELD_NAME + " = " + ReplicateV1.TABLE_NAME + "." + ReplicateV1.SAMPLEID_FIELD_NAME + ")",
+			"NOT EXISTS (select id from " + ReplicateV2.TABLE_NAME + " where " + Sample.TABLE_NAME + "." + Sample.ID_FIELD_NAME + " = " + ReplicateV2.TABLE_NAME + "." + ReplicateV2.SAMPLEID_FIELD_NAME + ")",
 			sampleDao.getRawRowMapper());
 
 		for (Sample sample : rawResults) {

@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -39,6 +39,7 @@ import org.easotope.client.core.part.ChainedPart;
 import org.easotope.client.core.part.EditorComposite;
 import org.easotope.client.core.widgets.VDouble;
 import org.easotope.client.core.widgets.VText;
+import org.easotope.framework.dbcore.DatabaseConstants;
 import org.easotope.shared.admin.cache.sciconstant.SciConstantCache;
 import org.easotope.shared.admin.cache.sciconstant.sciconstant.SciConstantCacheSciConstantGetListener;
 import org.easotope.shared.admin.cache.sciconstant.sciconstant.SciConstantCacheSciConstantSaveListener;
@@ -150,7 +151,7 @@ public class SciConstantComposite extends EditorComposite implements SciConstant
 		gridData.horizontalAlignment = SWT.FILL;
 		gridData.grabExcessHorizontalSpace = true;
 		reference.setLayoutData(gridData);
-		reference.setTextLimit(GuiConstants.LONG_TEXT_INPUT_LIMIT);
+		reference.setTextLimit(DatabaseConstants.MAX_STRING_LENGTH);
 		reference.addListener(SWT.KeyUp, new LoggingAdaptor() {
 			@Override
 			public void loggingHandleEvent(Event event) {

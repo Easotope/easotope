@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -37,9 +37,10 @@ import org.easotope.framework.dbcore.util.RawFileManager;
 import org.easotope.shared.Messages;
 import org.easotope.shared.core.AuthenticationKeys;
 import org.easotope.shared.core.tables.Permissions;
+import org.easotope.shared.rawdata.InitialRepPadStore;
 import org.easotope.shared.rawdata.events.SampleUpdated;
 import org.easotope.shared.rawdata.tables.Project;
-import org.easotope.shared.rawdata.tables.ReplicateV1;
+import org.easotope.shared.rawdata.tables.ReplicateV2;
 import org.easotope.shared.rawdata.tables.Sample;
 
 import com.j256.ormlite.dao.Dao;
@@ -72,7 +73,7 @@ public class SampleUpdate extends Command {
 	@Override
 	public void execute(ConnectionSource connectionSource, RawFileManager rawFileManager, Hashtable<String,Object> authenticationObjects) throws Exception {
 		Dao<Sample,Integer> sampleDao = DaoManager.createDao(connectionSource, Sample.class);
-		Dao<ReplicateV1,Integer> replicateDao = DaoManager.createDao(connectionSource, ReplicateV1.class);
+		Dao<ReplicateV2,Integer> replicateDao = DaoManager.createDao(connectionSource, ReplicateV2.class);
 
 		int oldUserId = DatabaseConstants.EMPTY_DB_ID;
 		int oldProjectId = DatabaseConstants.EMPTY_DB_ID;
@@ -105,20 +106,21 @@ public class SampleUpdate extends Command {
 			oldProjectHasChildren = samples != null;
 
 			if (oldProjectId != sample.getProjectId()) {
-				for (ReplicateV1 replicate : replicateDao.queryForEq(ReplicateV1.SAMPLEID_FIELD_NAME, sample.getId())) {
+				for (ReplicateV2 replicate : replicateDao.queryForEq(ReplicateV2.SAMPLEID_FIELD_NAME, sample.getId())) {
 					reassignedReplicateIds.add(replicate.getId());
 
 					replicate.setUserId(project.getUserId());
 					replicateDao.update(replicate);
+					InitialRepPadStore.remove(connectionSource, replicate.getId());
 				}
 			}
 		}
 
-		QueryBuilder<ReplicateV1,Integer> queryBuilder = replicateDao.queryBuilder();
-		Where<ReplicateV1,Integer> where = queryBuilder.where();
-		where = where.eq(ReplicateV1.SAMPLEID_FIELD_NAME, sample.getId());
+		QueryBuilder<ReplicateV2,Integer> queryBuilder = replicateDao.queryBuilder();
+		Where<ReplicateV2,Integer> where = queryBuilder.where();
+		where = where.eq(ReplicateV2.SAMPLEID_FIELD_NAME, sample.getId());
 
-		ReplicateV1 replicate = replicateDao.queryForFirst(queryBuilder.prepare());
+		ReplicateV2 replicate = replicateDao.queryForFirst(queryBuilder.prepare());
 		boolean hasChildren = replicate != null;
 
 		addEvent(new SampleUpdated(sample, hasChildren, oldProjectId, oldProjectHasChildren, oldUserId, reassignedReplicateIds));

@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -41,14 +41,17 @@ import org.easotope.framework.dbcore.tables.User;
 import org.easotope.framework.dbcore.util.RawFileManager;
 import org.easotope.shared.Messages;
 import org.easotope.shared.admin.events.CorrIntervalsNeedRecalcByTime;
+import org.easotope.shared.analysis.events.SessionsUpdated;
+import org.easotope.shared.analysis.session.SessionMaintenance;
 import org.easotope.shared.core.AuthenticationKeys;
 import org.easotope.shared.core.tables.Permissions;
 import org.easotope.shared.rawdata.Acquisition;
+import org.easotope.shared.rawdata.InitialRepPadStore;
 import org.easotope.shared.rawdata.compute.ComputeAcquisitionParsed;
 import org.easotope.shared.rawdata.events.ReplicateUpdated;
 import org.easotope.shared.rawdata.tables.AcquisitionInputV0;
 import org.easotope.shared.rawdata.tables.AcquisitionParsedV2;
-import org.easotope.shared.rawdata.tables.ReplicateV1;
+import org.easotope.shared.rawdata.tables.ReplicateV2;
 import org.easotope.shared.rawdata.tables.Sample;
 
 import com.j256.ormlite.dao.Dao;
@@ -60,8 +63,8 @@ import com.j256.ormlite.support.ConnectionSource;
 public class ReplicateUpdate extends Command {
 	private static final long serialVersionUID = 1L;
 
-	private ReplicateV1 replicate;
-	private transient ReplicateV1 oldReplicate;
+	private ReplicateV2 replicate;
+	private transient ReplicateV2 oldReplicate;
 	private ArrayList<Acquisition> acquisitions;
 	private transient Sample sample;
 	private boolean explode = false;
@@ -79,7 +82,7 @@ public class ReplicateUpdate extends Command {
 		}
 
 		if (replicate.getId() != DatabaseConstants.EMPTY_DB_ID) {
-			Dao<ReplicateV1,Integer> replicateDao = DaoManager.createDao(connectionSource, ReplicateV1.class);
+			Dao<ReplicateV2,Integer> replicateDao = DaoManager.createDao(connectionSource, ReplicateV2.class);
 			oldReplicate = replicateDao.queryForId(replicate.getId());
 		}
 
@@ -132,7 +135,7 @@ public class ReplicateUpdate extends Command {
 
 		// figure out which user id we need to use for the replicates
 
-		Dao<ReplicateV1,Integer> replicateDao = DaoManager.createDao(connectionSource, ReplicateV1.class);
+		Dao<ReplicateV2,Integer> replicateDao = DaoManager.createDao(connectionSource, ReplicateV2.class);
 
 		User user = (User) authenticationObjects.get(AuthenticationKeys.USER);
 		Permissions permissions = (Permissions) authenticationObjects.get(AuthenticationKeys.PERMISSIONS);
@@ -150,6 +153,7 @@ public class ReplicateUpdate extends Command {
 		}
 
 		replicate.setUserId(userId);
+		replicate.setRun(ReplicateV2.normalizeRun(replicate.getRun()));
 
 		// create or update the primary replicate
 
@@ -217,7 +221,7 @@ public class ReplicateUpdate extends Command {
 
 		// if we're exploding the replicate, create copies and fill in replicate array
 
-		ArrayList<ReplicateV1> replicates = new ArrayList<ReplicateV1>();
+		ArrayList<ReplicateV2> replicates = new ArrayList<ReplicateV2>();
 		replicates.add(replicate);
 
 		if (explode) {
@@ -235,7 +239,7 @@ public class ReplicateUpdate extends Command {
 					isFirst = false;
 
 				} else {
-					ReplicateV1 newReplicate = new ReplicateV1(replicate);
+					ReplicateV2 newReplicate = new ReplicateV2(replicate);
 					newReplicate.setId(DatabaseConstants.EMPTY_DB_ID);
 					newReplicate.setDate(acquisition.getAcquisitionParsed().getDate());
 					newReplicate.setDisabled(disableAll ? true : acquisition.getAcquisitionInput().isDisabled());
@@ -276,9 +280,13 @@ public class ReplicateUpdate extends Command {
 			count++;
 		}
 
+		for (ReplicateV2 replicate : replicates) {
+			InitialRepPadStore.remove(connectionSource, replicate.getId());
+		}
+
 		// create replicate update event
 
-		for (ReplicateV1 replicate : replicates) {
+		for (ReplicateV2 replicate : replicates) {
 			int oldSampleId = DatabaseConstants.EMPTY_DB_ID;
 			boolean oldSampleHasChildren = false;
 			int newSampleId = DatabaseConstants.EMPTY_DB_ID;
@@ -293,9 +301,9 @@ public class ReplicateUpdate extends Command {
 				Sample oldSample = sampleDao.queryForId(oldSampleId);
 				oldProjectId = oldSample.getProjectId();
 
-				QueryBuilder<ReplicateV1,Integer> queryBuilder = replicateDao.queryBuilder();
-				Where<ReplicateV1,Integer> where = queryBuilder.where();
-				where = where.eq(ReplicateV1.SAMPLEID_FIELD_NAME, oldSampleId);
+				QueryBuilder<ReplicateV2,Integer> queryBuilder = replicateDao.queryBuilder();
+				Where<ReplicateV2,Integer> where = queryBuilder.where();
+				where = where.eq(ReplicateV2.SAMPLEID_FIELD_NAME, oldSampleId);
 
 				oldSampleHasChildren = replicateDao.queryForFirst(queryBuilder.prepare()) != null;
 			}
@@ -306,7 +314,15 @@ public class ReplicateUpdate extends Command {
 				newProjectId = sample.getProjectId();
 			}
 
-			ReplicateUpdated replicateUpdated = new ReplicateUpdated(replicate, oldSampleId, oldSampleHasChildren, newSampleId, newSampleName, oldProjectId, newProjectId);
+			long oldDate = DatabaseConstants.EMPTY_DATE;
+			int oldMassSpecId = DatabaseConstants.EMPTY_DB_ID;
+
+			if (oldReplicate != null && oldReplicate.getId() == replicate.getId()) {
+				oldDate = oldReplicate.getDate();
+				oldMassSpecId = oldReplicate.getMassSpecId();
+			}
+
+			ReplicateUpdated replicateUpdated = new ReplicateUpdated(replicate, oldDate, oldMassSpecId, oldSampleId, oldSampleHasChildren, newSampleId, newSampleName, oldProjectId, newProjectId);
 			addEvent(replicateUpdated);
 			
 			if (replicate.getStandardId() != DatabaseConstants.EMPTY_DB_ID) {
@@ -316,6 +332,24 @@ public class ReplicateUpdate extends Command {
 
 		if (corrIntervalsNeedRecalc.getFromToRanges().size() != 0) {
 			addEvent(corrIntervalsNeedRecalc);
+		}
+
+		HashMap<Integer,ArrayList<Long>> massSpecIdToTimes = new HashMap<Integer,ArrayList<Long>>();
+
+		if (oldReplicate != null) {
+			massSpecIdToTimes.computeIfAbsent(oldReplicate.getMassSpecId(), k -> new ArrayList<Long>()).add(oldReplicate.getDate());
+		}
+
+		for (ReplicateV2 replicate : replicates) {
+			massSpecIdToTimes.computeIfAbsent(replicate.getMassSpecId(), k -> new ArrayList<Long>()).add(replicate.getDate());
+		}
+
+		for (int massSpecId : massSpecIdToTimes.keySet()) {
+			SessionsUpdated sessionsUpdated = SessionMaintenance.retileForReplicateTimes(connectionSource, massSpecId, massSpecIdToTimes.get(massSpecId));
+
+			if (sessionsUpdated != null) {
+				addEvent(sessionsUpdated);
+			}
 		}
 
 		// remove big data for return trip to client
@@ -355,7 +389,7 @@ public class ReplicateUpdate extends Command {
 		return result;
 	}
 
-	public void setReplicate(ReplicateV1 replicate) {
+	public void setReplicate(ReplicateV2 replicate) {
 		this.replicate = replicate;
 	}
 

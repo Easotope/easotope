@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -39,14 +39,14 @@ import org.easotope.shared.core.scratchpad.ReplicatePad.ReplicateType;
 import org.easotope.shared.core.scratchpad.ScratchPad;
 import org.easotope.shared.rawdata.tables.AcquisitionInputV0;
 import org.easotope.shared.rawdata.tables.AcquisitionParsedV2;
-import org.easotope.shared.rawdata.tables.ReplicateV1;
+import org.easotope.shared.rawdata.tables.ReplicateV2;
 
 public class RawDataHelper {
 	private static HashMap<Integer,InputParameter> mzX10ToBackground = new HashMap<Integer,InputParameter>();
 	private static HashMap<Integer,InputParameter> mzX10ToReference = new HashMap<Integer,InputParameter>();
 	private static HashMap<Integer,InputParameter> mzX10ToSample = new HashMap<Integer,InputParameter>();
 
-	public static int addReplicateToScratchPad(ScratchPad<ReplicatePad> scratchPad, ReplicateV1 replicate, List<Acquisition> acquisitions) {
+	public static int addReplicateToScratchPad(ScratchPad<ReplicatePad> scratchPad, ReplicateV2 replicate, List<Acquisition> acquisitions) {
 		ReplicateType replicateType = (replicate.getStandardId() == DatabaseConstants.EMPTY_DB_ID) ? ReplicateType.SAMPLE_RUN : ReplicateType.STANDARD_RUN;
 		ReplicatePad replicatePad = new ReplicatePad(scratchPad, replicate.getDate(), replicate.getId(), replicateType);
 		replicatePad.setSourceId((replicate.getStandardId() == DatabaseConstants.EMPTY_DB_ID) ? replicate.getSampleId() : replicate.getStandardId());

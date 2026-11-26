@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -41,7 +41,7 @@ import org.easotope.shared.analysis.cache.corrinterval.corrinterval.CorrInterval
 import org.easotope.shared.analysis.cache.corrinterval.corrintervallist.CorrIntervalCacheCorrIntervalListGetListener;
 import org.easotope.shared.analysis.cache.corrinterval.corrintervallist.CorrIntervalList;
 import org.easotope.shared.analysis.cache.corrinterval.corrintervallist.CorrIntervalListItem;
-import org.easotope.shared.analysis.tables.CorrIntervalV1;
+import org.easotope.shared.analysis.tables.CorrIntervalV2;
 import org.easotope.shared.analysis.tables.RepAnalysis;
 import org.easotope.shared.analysis.tables.RepStep;
 import org.eclipse.swt.widgets.Display;
@@ -56,7 +56,7 @@ public class CorrIntervalLoader implements CorrIntervalCacheCorrIntervalListGetL
 	private long replicateDate = Long.MIN_VALUE;
 
 	private CorrIntervalList currentCorrIntervalList;
-	private CorrIntervalV1 currentCorrInterval;
+	private CorrIntervalV2 currentCorrInterval;
 	private TreeMap<Integer,RepAnalysis> repAnalysisType = new TreeMap<Integer,RepAnalysis>();
 	private TreeMap<Integer,List<RepStep>> repAnalysisSteps = new TreeMap<Integer,List<RepStep>>();
 
@@ -222,7 +222,7 @@ public class CorrIntervalLoader implements CorrIntervalCacheCorrIntervalListGetL
 	}
 
 	@Override
-	public void corrIntervalGetCompleted(int commandId, CorrIntervalV1 corrInterval) {
+	public void corrIntervalGetCompleted(int commandId, CorrIntervalV2 corrInterval) {
 		if (commandId == editorComposite.commandIdForKey(WAITING_FOR_CORR_INTERVAL)) {
 			editorComposite.cancelWaitingFor(WAITING_FOR_CORR_INTERVAL_LIST);
 
@@ -236,7 +236,7 @@ public class CorrIntervalLoader implements CorrIntervalCacheCorrIntervalListGetL
 	}
 
 	@Override
-	public void corrIntervalUpdated(int commandId, CorrIntervalV1 corrInterval) {
+	public void corrIntervalUpdated(int commandId, CorrIntervalV2 corrInterval) {
 		if (currentCorrInterval != null && corrInterval.getId() == currentCorrInterval.getId()) {
 			for (int id : currentCorrInterval.getDataAnalysis()) {
 				editorComposite.cancelWaitingFor(WAITING_FOR_DATA_ANALYSIS + id);

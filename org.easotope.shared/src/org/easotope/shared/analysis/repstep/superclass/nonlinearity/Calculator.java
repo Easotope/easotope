@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -29,9 +29,12 @@ package org.easotope.shared.analysis.repstep.superclass.nonlinearity;
 
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 
 import org.easotope.shared.admin.tables.Standard;
 import org.easotope.shared.analysis.execute.RepStepCalculator;
+import org.easotope.shared.analysis.execute.StandardTable;
+import org.easotope.shared.analysis.execute.StandardTable.StandardWindow;
 import org.easotope.shared.analysis.execute.dependency.DependencyManager;
 import org.easotope.shared.analysis.repstep.superclass.nonlinearity.dependencies.Dependencies;
 import org.easotope.shared.analysis.tables.RepStep;
@@ -96,12 +99,6 @@ public abstract class Calculator extends RepStepCalculator {
 
 	@Override
 	public void calculate(ReplicatePad[] replicatePads, int targetPadNumber, DependencyManager dependencyManager) {
-		HashMap<Integer,Standard> standardIdToStandard = new HashMap<Integer,Standard>();
-
-		for (Standard standard : ((Dependencies) dependencyManager).getStandards()) {
-			standardIdToStandard.put(standard.getId(), standard);
-		}
-
 		HashSet<Integer> acceptableStandardIds = new HashSet<Integer>();
 		HashMap<Integer,Integer> groups = getGroups();
 
@@ -114,40 +111,21 @@ public abstract class Calculator extends RepStepCalculator {
 		}
 
 		MultiLineCommonSlopeRegression regression = new MultiLineCommonSlopeRegression();
-		HashSet<NonlinearityPoint> nonlinearityPoints = new HashSet<NonlinearityPoint>();
-		StandardReplicatePads standardReplicatePads = getStandardReplicatePads(replicatePads, targetPadNumber, getWindowType(), getMinNumStandardsBeforeAfter(), new NonlinearityStandardVerifier(acceptableStandardIds));
+		StandardTable standardTable = getStandardTable(replicatePads, new NonlinearityStandardVerifier(acceptableStandardIds), new String[] { getInputLabelStandardCorrector(), getInputLabelStandardCorrectee() });
+		StandardWindow window = standardTable.getWindow(targetPadNumber, getWindowType(), getMinNumStandardsBeforeAfter());
 
-		for (ReplicatePad replicatePad : standardReplicatePads.getUsable()) {
-			int standardId = replicatePad.getSourceId();
-			Double corrector = getDouble(replicatePad, getInputLabelStandardCorrector());
-			Double correctee = getDouble(replicatePad, getInputLabelStandardCorrectee());
-
-			regression.addPoint(groups.get(standardId), corrector, correctee);
-
-			Standard standard = standardIdToStandard.get(standardId);
-			nonlinearityPoints.add(new NonlinearityPoint(standard, replicatePad.getDate(), corrector, correctee, standard.getColorId(), standard.getShapeId(), false));
-		}
-
-		for (ReplicatePad replicatePad : standardReplicatePads.getDisabled()) {
-			int standardId = replicatePad.getSourceId();
-			Double corrector = getDouble(replicatePad, getInputLabelStandardCorrector());
-			Double correctee = getDouble(replicatePad, getInputLabelStandardCorrectee());
-
-			if (!Double.isNaN(corrector) && !Double.isNaN(correctee)) {
-				Standard standard = standardIdToStandard.get(standardId);
-				nonlinearityPoints.add(new NonlinearityPoint(standard, replicatePad.getDate(), corrector, correctee, standard.getColorId(), standard.getShapeId(), true));
-			}
+		for (int padNumber : window.getUsable()) {
+			int standardId = standardTable.getReplicatePad(padNumber).getSourceId();
+			regression.addPoint(groups.get(standardId), standardTable.getValue(padNumber, 0), standardTable.getValue(padNumber, 1));
 		}
 
 		Double corrector = getDouble(replicatePads[targetPadNumber], getInputLabelSampleCorrector());
 		Double correctee = getDouble(replicatePads[targetPadNumber], getInputLabelSampleCorrectee());
+		Double correction = null;
 
 		if (!regression.getInvalid()) {
-			Double correction = -corrector * regression.getSlope();
+			correction = -corrector * regression.getSlope();
 			correctee += correction;
-
-			replicatePads[targetPadNumber].setVolatileData(getVolatiles().getVolatileDataLinearRegressionKey(), regression);
-			replicatePads[targetPadNumber].setVolatileData(getVolatiles().getVolatileDataNonlinearityCorrectionKey(), correction);
 
 			replicatePads[targetPadNumber].setValue(labelToColumnName(getOutputLabelSlope()), regression.getSlope());
 
@@ -171,10 +149,47 @@ public abstract class Calculator extends RepStepCalculator {
 			}
 		}
 
-		nonlinearityPoints.add(new NonlinearityPoint(null, replicatePads[targetPadNumber].getDate(), corrector, correctee, -1, -1, false));		
-		replicatePads[targetPadNumber].setVolatileData(getVolatiles().getVolatileDataNonlinearityPointsKey(), nonlinearityPoints);
+		// Unboxed here, not in the graph block: a target missing either value fails the step even
+		// when the regression is invalid and no graph data is built.
+		double targetCorrector = corrector;
+		double targetCorrectee = correctee;
 
 		replicatePads[targetPadNumber].setValue(labelToColumnName(getOutputLabel()), correctee);
+
+		if (isGraphDataWanted()) {
+			HashMap<Integer,Standard> standardIdToStandard = new HashMap<Integer,Standard>();
+
+			for (Standard standard : ((Dependencies) dependencyManager).getStandards()) {
+				standardIdToStandard.put(standard.getId(), standard);
+			}
+
+			HashSet<NonlinearityPoint> nonlinearityPoints = new LinkedHashSet<NonlinearityPoint>();
+
+			for (int padNumber : window.getUsable()) {
+				ReplicatePad replicatePad = standardTable.getReplicatePad(padNumber);
+				Standard standard = standardIdToStandard.get(replicatePad.getSourceId());
+				nonlinearityPoints.add(new NonlinearityPoint(standard, replicatePad.getDate(), standardTable.getValue(padNumber, 0), standardTable.getValue(padNumber, 1), standard.getColorId(), standard.getShapeId(), false));
+			}
+
+			for (int padNumber : window.getDisabled()) {
+				ReplicatePad replicatePad = standardTable.getReplicatePad(padNumber);
+				Double standardCorrector = standardTable.getValue(padNumber, 0);
+				Double standardCorrectee = standardTable.getValue(padNumber, 1);
+
+				if (!Double.isNaN(standardCorrector) && !Double.isNaN(standardCorrectee)) {
+					Standard standard = standardIdToStandard.get(replicatePad.getSourceId());
+					nonlinearityPoints.add(new NonlinearityPoint(standard, replicatePad.getDate(), standardCorrector, standardCorrectee, standard.getColorId(), standard.getShapeId(), true));
+				}
+			}
+
+			if (correction != null) {
+				replicatePads[targetPadNumber].setVolatileData(getVolatiles().getVolatileDataLinearRegressionKey(), regression);
+				replicatePads[targetPadNumber].setVolatileData(getVolatiles().getVolatileDataNonlinearityCorrectionKey(), correction);
+			}
+
+			nonlinearityPoints.add(new NonlinearityPoint(null, replicatePads[targetPadNumber].getDate(), targetCorrector, targetCorrectee, -1, -1, false));
+			replicatePads[targetPadNumber].setVolatileData(getVolatiles().getVolatileDataNonlinearityPointsKey(), nonlinearityPoints);
+		}
 	}
 
 	public class NonlinearityPoint {

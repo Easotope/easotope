@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -30,6 +30,7 @@ package org.easotope.client.admin.part.massspec;
 import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -39,9 +40,11 @@ import org.easotope.client.core.GuiConstants;
 import org.easotope.client.core.Icons;
 import org.easotope.client.core.adaptors.LoggingAdaptor;
 import org.easotope.client.core.adaptors.LoggingPaintAdaptor;
+import org.easotope.client.core.adaptors.LoggingSelectionAdaptor;
 import org.easotope.client.core.part.ChainedPart;
 import org.easotope.client.core.part.EditorComposite;
 import org.easotope.client.core.widgets.DateTimeLabel;
+import org.easotope.client.core.widgets.VButton;
 import org.easotope.client.core.widgets.VDateTime;
 import org.easotope.client.core.widgets.VDateTimeListener;
 import org.easotope.client.core.widgets.VSelectList;
@@ -58,20 +61,28 @@ import org.easotope.shared.analysis.cache.corrinterval.corrinterval.CorrInterval
 import org.easotope.shared.analysis.cache.corrinterval.corrinterval.CorrIntervalCacheCorrIntervalSaveListener;
 import org.easotope.shared.analysis.cache.corrinterval.corrintervallist.CorrIntervalList;
 import org.easotope.shared.analysis.cache.corrinterval.corrintervallist.CorrIntervalListItem;
-import org.easotope.shared.analysis.tables.CorrIntervalV1;
+import org.easotope.shared.analysis.cache.corrinterval.session.CorrIntervalCacheSessionListGetListener;
+import org.easotope.shared.analysis.cache.corrinterval.session.CorrIntervalCacheSessionSaveListener;
+import org.easotope.shared.analysis.cache.corrinterval.session.SessionList;
+import org.easotope.shared.analysis.tables.CorrIntervalV2;
+import org.easotope.shared.analysis.tables.Session;
 import org.easotope.shared.core.DateFormat;
 import org.easotope.shared.core.cache.logininfo.LoginInfoCache;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.events.PaintEvent;
+import org.eclipse.swt.events.SelectionEvent;
 import org.eclipse.swt.graphics.Image;
+import org.eclipse.swt.layout.FillLayout;
 import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.layout.GridLayout;
+import org.eclipse.swt.widgets.Button;
 import org.eclipse.swt.widgets.Canvas;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Event;
 import org.eclipse.swt.widgets.Label;
+import org.eclipse.swt.widgets.List;
 
-public class CorrIntervalComposite extends EditorComposite implements AnalysisCacheRepAnalysisListGetListener, CorrIntervalCacheCorrIntervalGetListener, CorrIntervalCacheCorrIntervalSaveListener {
+public class CorrIntervalComposite extends EditorComposite implements AnalysisCacheRepAnalysisListGetListener, CorrIntervalCacheCorrIntervalGetListener, CorrIntervalCacheCorrIntervalSaveListener, CorrIntervalCacheSessionListGetListener, CorrIntervalCacheSessionSaveListener {
 	private final String DATA_ANALYSIS_LIST_GET = "DATA_ANALYSIS_LIST_GET";
 	private final String CORR_INTERVAL_GET = "CORR_INTERVAL_GET";
 	private final String CORR_INTERVAL_SAVE = "CORR_INTERVAL_SAVE";
@@ -80,6 +91,12 @@ public class CorrIntervalComposite extends EditorComposite implements AnalysisCa
 	private VDateTime validFrom;
 	private Canvas validFromError;
 	private DateTimeLabel validTo;
+	private VButton sessionsFromRuns;
+	private VDateTime sessionDate;
+	private Canvas sessionDateError;
+	private Button addSession;
+	private Button deleteSession;
+	private List sessionList;
 	//private VSpinner batchDelimiter;
 	private VText channelToMzX10;
 	private Canvas channelToMzX10Error;
@@ -90,6 +107,13 @@ public class CorrIntervalComposite extends EditorComposite implements AnalysisCa
 	private HashMap<Integer,String> dataAnalysisIdToName = new HashMap<Integer,String>();
 	private CorrIntervalList lastCorrIntervalList = null;
 	private HashSet<Long> corrIntervalDates = new HashSet<Long>();
+
+	private SessionList sessions = null;
+	private int sessionsMassSpecId = DatabaseConstants.EMPTY_DB_ID;
+	private ArrayList<Session> listedSessions = new ArrayList<Session>();
+	private boolean sessionChangePending = false;
+	private long addedSessionDate;
+	private boolean widgetsEnabled = false;
 
 	public CorrIntervalComposite(ChainedPart chainedPart, Composite parent, int style) {
 		super(chainedPart, parent, style);
@@ -169,7 +193,7 @@ public class CorrIntervalComposite extends EditorComposite implements AnalysisCa
 		gridData = new GridData();
 		gridData.widthHint = GuiConstants.SHORT_TEXT_INPUT_WIDTH;
 		channelToMzX10.setLayoutData(gridData);
-		channelToMzX10.setTextLimit(GuiConstants.LONG_TEXT_INPUT_LIMIT);
+		channelToMzX10.setTextLimit(DatabaseConstants.MAX_STRING_LENGTH);
 		channelToMzX10.addListener(SWT.KeyUp, new LoggingAdaptor() {
 			@Override
 			public void loggingHandleEvent(Event event) {
@@ -215,7 +239,7 @@ public class CorrIntervalComposite extends EditorComposite implements AnalysisCa
 		gridData.grabExcessHorizontalSpace = true;
 		gridData.heightHint = GuiConstants.MULTI_LINE_INPUT_HEIGHT;
 		description.setLayoutData(gridData);
-		description.setTextLimit(GuiConstants.LONG_TEXT_INPUT_LIMIT);
+		description.setTextLimit(DatabaseConstants.MAX_STRING_LENGTH);
 		description.addListener(SWT.KeyUp, new LoggingAdaptor() {
 			@Override
 			public void loggingHandleEvent(Event event) {
@@ -248,6 +272,104 @@ public class CorrIntervalComposite extends EditorComposite implements AnalysisCa
 			}
 		});
 
+		Label sessionsFromRunsLabel = new Label(this, SWT.NONE);
+		sessionsFromRunsLabel.setText(Messages.massSpecCorrIntervalComposite_sessionsFromRunsLabel);
+
+		sessionsFromRuns = new VButton(this, SWT.CHECK);
+		sessionsFromRuns.addListener(SWT.Selection, new LoggingAdaptor() {
+			public void loggingHandleEvent(Event event) {
+				widgetStatusChanged();
+			}
+		});
+
+		Label sessionsLabel = new Label(this, SWT.NONE);
+		gridData = new GridData();
+		gridData.verticalAlignment = SWT.TOP;
+		sessionsLabel.setLayoutData(gridData);
+		sessionsLabel.setText(Messages.massSpecCorrIntervalComposite_sessionsLabel);
+
+		Composite sessionsComposite = new Composite(this, SWT.NONE);
+		gridData = new GridData();
+		gridData.horizontalAlignment = SWT.FILL;
+		gridData.grabExcessHorizontalSpace = true;
+		sessionsComposite.setLayoutData(gridData);
+		gridLayout = new GridLayout();
+		gridLayout.marginHeight = 0;
+		gridLayout.marginWidth = 0;
+		sessionsComposite.setLayout(gridLayout);
+
+		Composite sessionControlsComposite = new Composite(sessionsComposite, SWT.NONE);
+		gridLayout = new GridLayout();
+		gridLayout.numColumns = 3;
+		gridLayout.marginHeight = 0;
+		gridLayout.marginWidth = 0;
+		gridLayout.horizontalSpacing = 0;
+		sessionControlsComposite.setLayout(gridLayout);
+
+		sessionDate = new VDateTime(sessionControlsComposite, SWT.NONE);
+		sessionDate.addSelectionListener(new VDateTimeListener() {
+			@Override
+			public void widgetSelected() {
+				widgetStatusChanged();
+			}
+		});
+
+		Composite sessionButtonsComposite = new Composite(sessionControlsComposite, SWT.NONE);
+		gridData = new GridData();
+		gridData.horizontalIndent = 13;
+		sessionButtonsComposite.setLayoutData(gridData);
+		FillLayout fillLayout = new FillLayout();
+		fillLayout.type = SWT.HORIZONTAL;
+		sessionButtonsComposite.setLayout(fillLayout);
+
+		addSession = new Button(sessionButtonsComposite, SWT.FLAT);
+		addSession.setText(Messages.massSpecCorrIntervalComposite_addSessionButton);
+		addSession.addSelectionListener(new LoggingSelectionAdaptor() {
+			public void loggingWidgetSelected(SelectionEvent e) {
+				sessionChangePending = true;
+				addedSessionDate = sessionDate.getDate();
+				widgetStatusChanged();
+				CorrIntervalCache.getInstance().sessionAdd(getCurrentCorrInterval().getMassSpecId(), addedSessionDate, CorrIntervalComposite.this);
+			}
+		});
+
+		deleteSession = new Button(sessionButtonsComposite, SWT.FLAT);
+		deleteSession.setText(Messages.massSpecCorrIntervalComposite_deleteSessionButton);
+		deleteSession.addSelectionListener(new LoggingSelectionAdaptor() {
+			public void loggingWidgetSelected(SelectionEvent e) {
+				sessionChangePending = true;
+				int sessionId = listedSessions.get(sessionList.getSelectionIndex()).getId();
+				widgetStatusChanged();
+				CorrIntervalCache.getInstance().sessionDelete(sessionId, CorrIntervalComposite.this);
+			}
+		});
+
+		sessionDateError = new Canvas(sessionControlsComposite, SWT.NONE);
+		gridData = new GridData();
+		gridData.horizontalIndent = 5;
+		gridData.widthHint = errorImage.getImageData().width;
+		gridData.heightHint = errorImage.getImageData().height;
+		sessionDateError.setLayoutData(gridData);
+		sessionDateError.setVisible(false);
+		sessionDateError.addPaintListener(new LoggingPaintAdaptor() {
+			public void loggingPaintControl(PaintEvent e) {
+				e.gc.setAntialias(SWT.ON);
+				e.gc.drawImage(errorImage, 0, 0);
+			}
+		});
+
+		sessionList = new List(sessionsComposite, SWT.BORDER | SWT.V_SCROLL | SWT.SINGLE);
+		gridData = new GridData();
+		gridData.horizontalAlignment = SWT.FILL;
+		gridData.grabExcessHorizontalSpace = true;
+		gridData.heightHint = GuiConstants.MULTI_LINE_INPUT_HEIGHT;
+		sessionList.setLayoutData(gridData);
+		sessionList.addSelectionListener(new LoggingSelectionAdaptor() {
+			public void loggingWidgetSelected(SelectionEvent e) {
+				widgetStatusChanged();
+			}
+		});
+
 		Label ignore2 = new Label(this, SWT.NONE);
 		gridData = new GridData();
 		gridData.verticalAlignment = SWT.TOP;
@@ -275,17 +397,19 @@ public class CorrIntervalComposite extends EditorComposite implements AnalysisCa
 		super.handleDispose();
 	}
 
-	private CorrIntervalV1 getCurrentCorrInterval() {
-		return (CorrIntervalV1) getCurrentObject();
+	private CorrIntervalV2 getCurrentCorrInterval() {
+		return (CorrIntervalV2) getCurrentObject();
 	}
 
 	private void setDataAnalysisFromCurrentTime() {
 		CorrIntervalListItem precedingCorrIntervalListItem = getPrecedingCorrIntervalListItem();
 		ArrayList<Integer> checkboxSelection = new ArrayList<Integer>();
+		sessionsFromRuns.setSelection(false);
 
 		if (precedingCorrIntervalListItem != null) {
 //			batchDelimiter.setSelection(precedingCorrIntervalListItem.getBatchDelimiter());
 			channelToMzX10.setText(new ChannelToMZX10(precedingCorrIntervalListItem.getChannelToMZX10()).toString());
+			sessionsFromRuns.setSelection(precedingCorrIntervalListItem.isSessionsFromRuns());
 
 			for (int i : precedingCorrIntervalListItem.getSelectedDataAnalysis()) {
 				checkboxSelection.add(i);
@@ -316,7 +440,7 @@ public class CorrIntervalComposite extends EditorComposite implements AnalysisCa
 
 	@Override
 	public void setCurrentFieldValues() {
-		CorrIntervalV1 currentCorrInterval = getCurrentCorrInterval();
+		CorrIntervalV2 currentCorrInterval = getCurrentCorrInterval();
 
 		id.setText(String.valueOf(currentCorrInterval.getId()));
 		validFrom.setDate(currentCorrInterval.getValidFrom());
@@ -339,6 +463,10 @@ public class CorrIntervalComposite extends EditorComposite implements AnalysisCa
 
 		dataAnalysis.setCheckboxSelection(checkboxSelection);
 		dataAnalysisTip.setVisible(false);
+
+		sessionsFromRuns.setSelection(currentCorrInterval.isSessionsFromRuns());
+		sessionDate.setDate(currentCorrInterval.getValidUntil() == DatabaseConstants.MAX_DATE ? new Date().getTime() : currentCorrInterval.getValidFrom());
+		fillSessionList();
 	}
 
 	@Override
@@ -351,6 +479,89 @@ public class CorrIntervalComposite extends EditorComposite implements AnalysisCa
 		description.setText("");
 		setDataAnalysisFromCurrentTime();
 		dataAnalysisTip.setVisible(true);
+		sessionDate.setDate(new Date().getTime());
+		fillSessionList();
+	}
+
+	private void fillSessionList() {
+		CorrIntervalV2 currentCorrInterval = getCurrentCorrInterval();
+		Integer selectedId = sessionList.getSelectionIndex() == -1 ? null : listedSessions.get(sessionList.getSelectionIndex()).getId();
+
+		listedSessions.clear();
+		sessionList.removeAll();
+
+		if (currentCorrInterval == null || sessions == null || sessions.getMassSpecId() != currentCorrInterval.getMassSpecId()) {
+			return;
+		}
+
+		for (Session session : sessions.values()) {
+			if (session.getValidFrom() > currentCorrInterval.getValidFrom() && session.getValidFrom() <= currentCorrInterval.getValidUntil()) {
+				listedSessions.add(session);
+			}
+		}
+
+		Collections.sort(listedSessions, new Comparator<Session>() {
+			public int compare(Session session1, Session session2) {
+				return Long.compare(session2.getValidFrom(), session1.getValidFrom());
+			}
+		});
+
+		String timeZoneId = LoginInfoCache.getInstance().getPreferences().getTimeZoneId();
+		boolean showTimeZone = LoginInfoCache.getInstance().getPreferences().getShowTimeZone();
+
+		for (Session session : listedSessions) {
+			sessionList.add(DateFormat.format(session.getValidFrom(), timeZoneId, showTimeZone, false));
+
+			if (selectedId != null && session.getId() == selectedId) {
+				sessionList.select(sessionList.getItemCount() - 1);
+			}
+		}
+	}
+
+	/**
+	 * Session changes are sent at once, so they are only allowed while the editor shows exactly
+	 * the stored interval. An older interval's date field starts at the interval start, which is
+	 * never valid, so its error stays hidden until the date is changed.
+	 *
+	 * @return true if the error icon was shown or hidden
+	 */
+	private boolean updateSessionControls() {
+		CorrIntervalV2 currentCorrInterval = getCurrentCorrInterval();
+		boolean usable = widgetsEnabled && currentCorrInterval != null && !currentCorrInterval.isSessionsFromRuns() && !sessionChangePending && !isDirty() && LoginInfoCache.getInstance().getPermissions().isCanEditCorrIntervals();
+		String dateError = null;
+
+		if (usable) {
+			long date = sessionDate.getDate();
+
+			if (date <= currentCorrInterval.getValidFrom()) {
+				dateError = Messages.massSpecCorrIntervalComposite_sessionTooEarly;
+
+			} else if (date > currentCorrInterval.getValidUntil()) {
+				dateError = Messages.massSpecCorrIntervalComposite_sessionTooLate;
+
+			} else {
+				for (Session session : listedSessions) {
+					if (session.getValidFrom() == date) {
+						dateError = Messages.massSpecCorrIntervalComposite_sessionExists;
+					}
+				}
+			}
+		}
+
+		sessionDate.setEnabled(usable);
+		sessionList.setEnabled(usable);
+		addSession.setEnabled(usable && dateError == null);
+		deleteSession.setEnabled(usable && sessionList.getSelectionIndex() != -1);
+
+		boolean showError = dateError != null && (sessionDate.hasChanged() || currentCorrInterval.getValidUntil() == DatabaseConstants.MAX_DATE);
+		sessionDateError.setToolTipText(dateError);
+
+		if (showError != sessionDateError.getVisible()) {
+			sessionDateError.setVisible(showError);
+			return true;
+		}
+
+		return false;
 	}
 
 	@Override
@@ -362,6 +573,9 @@ public class CorrIntervalComposite extends EditorComposite implements AnalysisCa
 		channelToMzX10.setEnabled(hasGeneralEditPermission);
 		description.setEnabled(hasGeneralEditPermission);
 		dataAnalysis.setCheckboxesEnabled(hasGeneralEditPermission);
+		sessionsFromRuns.setEnabled(hasGeneralEditPermission);
+		widgetsEnabled = true;
+		updateSessionControls();
 
 		if (!hasGeneralEditPermission) {
 			validFrom.revert();
@@ -369,6 +583,7 @@ public class CorrIntervalComposite extends EditorComposite implements AnalysisCa
 			channelToMzX10.revert();
 			description.revert();
 			dataAnalysis.revert();
+			sessionsFromRuns.revert();
 		}
 	}
 
@@ -379,18 +594,25 @@ public class CorrIntervalComposite extends EditorComposite implements AnalysisCa
 		channelToMzX10.setEnabled(false);
 		description.setEnabled(false);
 		dataAnalysis.setCheckboxesEnabled(false);
+		sessionsFromRuns.setEnabled(false);
+		widgetsEnabled = false;
+		updateSessionControls();
 	}
 
 	@Override
 	public void requestSave(boolean isResend) {
-		raiseInfoBoxes();
+		if (!isResend) {
+			raiseInfoBoxes();
+		}
 
-		CorrIntervalV1 oldCorrInterval = getCurrentCorrInterval();
-		CorrIntervalV1 newCorrInterval = new CorrIntervalV1();
+		CorrIntervalV2 oldCorrInterval = getCurrentCorrInterval();
+		CorrIntervalV2 newCorrInterval = new CorrIntervalV2();
 
 		if (oldCorrInterval != null) {
 			newCorrInterval.id = oldCorrInterval.getId();
 		}
+
+		newCorrInterval.setSessionsFromRuns(sessionsFromRuns.getSelection());
 
 		CorrIntervalList corrIntervalList = (CorrIntervalList) getSelection().get(MassSpecPart.SELECTION_CORR_INTERVAL_LIST);
 		newCorrInterval.setMassSpecId(corrIntervalList.getMassSpecId());
@@ -409,7 +631,7 @@ public class CorrIntervalComposite extends EditorComposite implements AnalysisCa
 
 		newCorrInterval.setDataAnalysis(selection);
 
-		int commandId = CorrIntervalCache.getInstance().corrIntervalSave(newCorrInterval, this);
+		int commandId = CorrIntervalCache.getInstance().corrIntervalSave(newCorrInterval, isResend, this);
 		waitingFor(CORR_INTERVAL_SAVE, commandId);
 	}
 
@@ -424,7 +646,7 @@ public class CorrIntervalComposite extends EditorComposite implements AnalysisCa
 	}
 
 	private void raiseInfoBoxes() {
-		CorrIntervalV1 oldCorrInterval = getCurrentCorrInterval();
+		CorrIntervalV2 oldCorrInterval = getCurrentCorrInterval();
 		CorrIntervalListItem precedingCorrIntervalListItem = getPrecedingCorrIntervalListItem();
 
 		HashMap<Integer,String> defaultDataAnalysis = new HashMap<Integer,String>();
@@ -497,6 +719,7 @@ public class CorrIntervalComposite extends EditorComposite implements AnalysisCa
 		isDirty = isDirty || channelToMzX10.hasChanged();
 		isDirty = isDirty || description.hasChanged();
 		isDirty = isDirty || dataAnalysis.hasChanged();
+		isDirty = isDirty || sessionsFromRuns.hasChanged();
 
 		return isDirty;
 	}
@@ -530,6 +753,10 @@ public class CorrIntervalComposite extends EditorComposite implements AnalysisCa
 			layoutNeeded();
 		}
 
+		if (updateSessionControls()) {
+			layoutNeeded();
+		}
+
 		return dateErrorSet || channelToMzX10ErrorSet;
 	}
 
@@ -546,10 +773,16 @@ public class CorrIntervalComposite extends EditorComposite implements AnalysisCa
 					CorrIntervalListItem corrIntervalListItem = currentCorrIntervalList.get(id);
 					corrIntervalDates.add(corrIntervalListItem.getDate());
 				}
+
+				if (currentCorrIntervalList.getMassSpecId() != sessionsMassSpecId) {
+					sessionsMassSpecId = currentCorrIntervalList.getMassSpecId();
+					sessions = null;
+					CorrIntervalCache.getInstance().sessionListGet(sessionsMassSpecId, this);
+				}
 			}
 		}
 
-		CorrIntervalV1 corrInterval = getCurrentCorrInterval();
+		CorrIntervalV2 corrInterval = getCurrentCorrInterval();
 		Integer selectedCorrIntervalId = (Integer) selection.get(MassSpecPart.SELECTION_CORR_INTERVAL_ID);
 
 		if (corrInterval == null && selectedCorrIntervalId == null) {
@@ -601,12 +834,12 @@ public class CorrIntervalComposite extends EditorComposite implements AnalysisCa
 	}
 
 	@Override
-	public void corrIntervalGetCompleted(int commandId, CorrIntervalV1 corrInterval) {
+	public void corrIntervalGetCompleted(int commandId, CorrIntervalV2 corrInterval) {
 		newObject(CORR_INTERVAL_GET, corrInterval);
 	}
 
 	@Override
-	public void corrIntervalUpdated(int commandId, CorrIntervalV1 corrInterval) {
+	public void corrIntervalUpdated(int commandId, CorrIntervalV2 corrInterval) {
 		updateObject(corrInterval, Messages.massSpec_corrIntervalHasBeenUpdated);
 	}
 
@@ -616,12 +849,72 @@ public class CorrIntervalComposite extends EditorComposite implements AnalysisCa
 	}
 
 	@Override
-	public void corrIntervalSaveCompleted(int commandId, CorrIntervalV1 corrInterval) {
+	public void corrIntervalSaveCompleted(int commandId, CorrIntervalV2 corrInterval) {
 		saveComplete(CORR_INTERVAL_SAVE, corrInterval);
 	}
 
 	@Override
 	public void corrIntervalSaveError(int commandId, String message) {
 		raiseSaveOrDeleteError(CORR_INTERVAL_SAVE, message);
+	}
+
+	@Override
+	public void corrIntervalRequestResend(int commandId, String message) {
+		if (commandIdForKey(CORR_INTERVAL_SAVE) == commandId) {
+			raiseResendRequest(CORR_INTERVAL_SAVE, Messages.massSpecCorrIntervalComposite_doYouReallyWantTo + message);
+		}
+	}
+
+	@Override
+	public void sessionListGetCompleted(int commandId, SessionList newSessions) {
+		sessionListUpdated(commandId, newSessions);
+	}
+
+	@Override
+	public void sessionListUpdated(int commandId, SessionList newSessions) {
+		if (newSessions.getMassSpecId() == sessionsMassSpecId) {
+			sessions = newSessions;
+			fillSessionList();
+			widgetStatusChanged();
+		}
+	}
+
+	@Override
+	public void sessionListGetError(int commandId, String message) {
+		getChainedPart().raiseError(message);
+	}
+
+	@Override
+	public void sessionAddCompleted(int commandId) {
+		sessionChangePending = false;
+		CorrIntervalV2 currentCorrInterval = getCurrentCorrInterval();
+
+		if (currentCorrInterval != null) {
+			sessionDate.setDate(currentCorrInterval.getValidUntil() == DatabaseConstants.MAX_DATE ? Math.max(new Date().getTime(), addedSessionDate + 60000) : currentCorrInterval.getValidFrom());
+		}
+
+		widgetStatusChanged();
+	}
+
+	@Override
+	public void sessionAddError(int commandId, String message) {
+		sessionChangeFailed(message);
+	}
+
+	@Override
+	public void sessionDeleteCompleted(int commandId) {
+		sessionChangePending = false;
+		widgetStatusChanged();
+	}
+
+	@Override
+	public void sessionDeleteError(int commandId, String message) {
+		sessionChangeFailed(message);
+	}
+
+	private void sessionChangeFailed(String message) {
+		sessionChangePending = false;
+		getChainedPart().raiseError(message);
+		widgetStatusChanged();
 	}
 }

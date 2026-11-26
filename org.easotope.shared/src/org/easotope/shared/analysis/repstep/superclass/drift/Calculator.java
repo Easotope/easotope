@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -29,10 +29,13 @@ package org.easotope.shared.analysis.repstep.superclass.drift;
 
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 
 import org.easotope.shared.admin.StandardParameter;
 import org.easotope.shared.admin.tables.Standard;
 import org.easotope.shared.analysis.execute.RepStepCalculator;
+import org.easotope.shared.analysis.execute.StandardTable;
+import org.easotope.shared.analysis.execute.StandardTable.StandardWindow;
 import org.easotope.shared.analysis.execute.dependency.DependencyManager;
 import org.easotope.shared.analysis.repstep.superclass.drift.dependencies.Dependencies;
 import org.easotope.shared.analysis.tables.RepStep;
@@ -102,75 +105,98 @@ public abstract class Calculator extends RepStepCalculator {
 			}
 		}
 
-		StandardReplicatePads standardReplicatePads = getStandardReplicatePads(replicatePads, targetPadNumber, getWindowType(), getMinNumStandardsBeforeAfter(), new SimpleStandardVerifier(acceptableStandardIds));
+		StandardTable standardTable = getStandardTable(replicatePads, new SimpleStandardVerifier(acceptableStandardIds), new String[] { getInputLabel() });
+		StandardWindow window = standardTable.getWindow(targetPadNumber, getWindowType(), getMinNumStandardsBeforeAfter());
+		int[] usable = window.getUsable();
+		int[] disabled = window.getDisabled();
+
 		HashSet<Integer> uniqueStandardIds = new HashSet<Integer>();
-		HashSet<DriftPoint> driftPoints = new HashSet<DriftPoint>();
 
-		for (ReplicatePad replicatePad : standardReplicatePads.getUsable()) {
-			int standardId = replicatePad.getSourceId();
-			double expectedValue = standardIdToExpectedValue.get(standardId);
-			Double measuredValue = getDouble(replicatePad, getInputLabel());
-			Standard standard = standardIdToStandard.get(standardId);
-
-			uniqueStandardIds.add(replicatePad.getSourceId());
-			driftPoints.add(new DriftPoint(replicatePad.getReplicateId(), standard, expectedValue, measuredValue, replicatePad.getDate(), false));
+		for (int standardPadNumber : usable) {
+			uniqueStandardIds.add(standardTable.getReplicatePad(standardPadNumber).getSourceId());
 		}
 
 		Double value = getDouble(replicatePads[targetPadNumber], getInputLabel());
 		double offset = 0.0d;
 
-		if (driftPoints.size() != 0) {
+		if (usable.length != 0) {
 			if (uniqueStandardIds.size() > 1 && getApplyStretching()) {
-				offset = getStretchedOffset(replicatePads, targetPadNumber, driftPoints, value);
+				offset = getStretchedOffset(replicatePads, targetPadNumber, standardTable, usable, standardIdToExpectedValue, value);
 			} else {
-				offset = getUnstretchedOffset(replicatePads, targetPadNumber, driftPoints);
+				offset = getUnstretchedOffset(standardTable, usable, standardIdToExpectedValue);
 			}
 		}
 
-		for (ReplicatePad replicatePad : standardReplicatePads.getDisabled()) {
-			int standardId = replicatePad.getSourceId();
-			double expectedValue = standardIdToExpectedValue.get(standardId);
-			Double measuredValue = getDouble(replicatePad, getInputLabel());
-			Standard standard = standardIdToStandard.get(standardId);
-
-			driftPoints.add(new DriftPoint(replicatePad.getReplicateId(), standard, expectedValue, measuredValue, replicatePad.getDate(), true));
+		// The verifier doesn't require a measured value, and the drift points always unboxed it, so a
+		// disabled standard without one fails the step (usable ones fail in the offset calculation above).
+		// Checked after the stretched offset, as before: its regression is already stored if this fails.
+		for (int standardPadNumber : disabled) {
+			if (standardTable.getValue(standardPadNumber, 0) == null) {
+				throw new NullPointerException();
+			}
 		}
 
-		replicatePads[targetPadNumber].setVolatileData(getVolatiles().getVolatileDataDriftPointsKey(), driftPoints);
-		replicatePads[targetPadNumber].setVolatileData(getVolatiles().getVolatileDataOffsetKey(), offset);
+		HashSet<DriftPoint> driftPoints = null;
+
+		// Stored before the target's DISABLED flag is unboxed below, which can fail the step.
+		if (isGraphDataWanted()) {
+			driftPoints = new LinkedHashSet<DriftPoint>();
+
+			for (int standardPadNumber : usable) {
+				driftPoints.add(driftPoint(standardTable, standardPadNumber, standardIdToStandard, standardIdToExpectedValue, false));
+			}
+
+			for (int standardPadNumber : disabled) {
+				driftPoints.add(driftPoint(standardTable, standardPadNumber, standardIdToStandard, standardIdToExpectedValue, true));
+			}
+
+			replicatePads[targetPadNumber].setVolatileData(getVolatiles().getVolatileDataDriftPointsKey(), driftPoints);
+			replicatePads[targetPadNumber].setVolatileData(getVolatiles().getVolatileDataOffsetKey(), offset);
+		}
 
 		if (value != null) {
 			double oldValue = value;
 			value += offset;
 			boolean isDisabled = (Boolean) replicatePads[targetPadNumber].getValue(Pad.DISABLED);
-			driftPoints.add(new DriftPoint(replicatePads[targetPadNumber].getReplicateId(), null, value, oldValue, replicatePads[targetPadNumber].getDate(), isDisabled));
+
+			if (isGraphDataWanted()) {
+				driftPoints.add(new DriftPoint(replicatePads[targetPadNumber].getReplicateId(), null, value, oldValue, replicatePads[targetPadNumber].getDate(), isDisabled));
+			}
 		}
 
 		replicatePads[targetPadNumber].setValue(labelToColumnName(getOutputLabel()), value);
 	}
 
-	private double getStretchedOffset(ReplicatePad[] replicatePads, int padNumber, HashSet<DriftPoint> driftPoints, double measuredValue) {
+	private DriftPoint driftPoint(StandardTable standardTable, int standardPadNumber, HashMap<Integer,Standard> standardIdToStandard, HashMap<Integer,Double> standardIdToExpectedValue, boolean disabled) {
+		ReplicatePad replicatePad = standardTable.getReplicatePad(standardPadNumber);
+		int standardId = replicatePad.getSourceId();
+		return new DriftPoint(replicatePad.getReplicateId(), standardIdToStandard.get(standardId), standardIdToExpectedValue.get(standardId), standardTable.getValue(standardPadNumber, 0), replicatePad.getDate(), disabled);
+	}
+
+	private double getStretchedOffset(ReplicatePad[] replicatePads, int padNumber, StandardTable standardTable, int[] usable, HashMap<Integer,Double> standardIdToExpectedValue, double measuredValue) {
 		LinearRegression linearRegression = new LinearRegression();
 
-		for (DriftPoint driftPoint : driftPoints) {
-			linearRegression.addCoordinate(driftPoint.getMeasuredValue(), driftPoint.getExpectedValue());
+		for (int standardPadNumber : usable) {
+			linearRegression.addCoordinate(standardTable.getValue(standardPadNumber, 0), standardIdToExpectedValue.get(standardTable.getReplicatePad(standardPadNumber).getSourceId()));
 		}
 
 		if (linearRegression.isInvalid()) {
-			return getUnstretchedOffset(replicatePads, padNumber, driftPoints);
+			return getUnstretchedOffset(standardTable, usable, standardIdToExpectedValue);
 		}
 
-		replicatePads[padNumber].setVolatileData(getVolatiles().getVolatileDataLinearRegressionKey(), linearRegression);
-		double expected = linearRegression.getSlope() * measuredValue + linearRegression.getIntercept();
+		if (isGraphDataWanted()) {
+			replicatePads[padNumber].setVolatileData(getVolatiles().getVolatileDataLinearRegressionKey(), linearRegression);
+		}
 
+		double expected = linearRegression.getSlope() * measuredValue + linearRegression.getIntercept();
 		return expected - measuredValue;
 	}
 
-	private double getUnstretchedOffset(ReplicatePad[] replicatePads, int padNumber, HashSet<DriftPoint> driftPoints) {
+	private double getUnstretchedOffset(StandardTable standardTable, int[] usable, HashMap<Integer,Double> standardIdToExpectedValue) {
 		Statistics statistics = new Statistics();
 
-		for (DriftPoint driftPoint : driftPoints) {
-			statistics.addNumber(driftPoint.getExpectedValue() - driftPoint.getMeasuredValue());
+		for (int standardPadNumber : usable) {
+			statistics.addNumber(standardIdToExpectedValue.get(standardTable.getReplicatePad(standardPadNumber).getSourceId()) - standardTable.getValue(standardPadNumber, 0));
 		}
 
 		return statistics.getSampleSize() != 0 ? statistics.getMean() : 0.0d;

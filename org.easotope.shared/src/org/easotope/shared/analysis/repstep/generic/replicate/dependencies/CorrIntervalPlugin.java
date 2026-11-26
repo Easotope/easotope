@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -104,7 +104,7 @@ public class CorrIntervalPlugin extends DependencyPlugin {
 		for (int corrIntervalId : corrIntervalList.keySet()) {
 			long thisDate = corrIntervalList.get(corrIntervalId).getDate();
 			
-			if (thisDate < replicateDate) {
+			if (thisDate <= replicateDate) {
 				long distanceToThis = replicateDate - thisDate;
 
 				if (distanceToThis < distanceToBest) {

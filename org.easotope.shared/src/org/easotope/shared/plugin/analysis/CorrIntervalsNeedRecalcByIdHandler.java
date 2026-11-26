@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -36,7 +36,7 @@ import org.easotope.framework.dbcore.util.RawFileManager;
 import org.easotope.shared.admin.events.CorrIntervalsNeedRecalcById;
 import org.easotope.shared.analysis.events.CorrIntervalCompUpdated;
 import org.easotope.shared.analysis.server.LoadOrCalculateCorrInterval;
-import org.easotope.shared.analysis.tables.CorrIntervalV1;
+import org.easotope.shared.analysis.tables.CorrIntervalV2;
 
 import com.j256.ormlite.dao.Dao;
 import com.j256.ormlite.dao.DaoManager;
@@ -47,11 +47,11 @@ public class CorrIntervalsNeedRecalcByIdHandler {
 		ArrayList<Event> returnEvents = new ArrayList<Event>();
 
 		try {
-			Dao<CorrIntervalV1,Integer> corrIntervalDao = DaoManager.createDao(connectionSource, CorrIntervalV1.class);
+			Dao<CorrIntervalV2,Integer> corrIntervalDao = DaoManager.createDao(connectionSource, CorrIntervalV2.class);
 			CorrIntervalCompUpdated corrIntervalCompUpdated = new CorrIntervalCompUpdated();
 
 			for (Integer corrIntervalId : corrIntervalsNeedRecalcById.getCorrIntervalIds()) {
-				CorrIntervalV1 corrInterval = corrIntervalDao.queryForId(corrIntervalId);
+				CorrIntervalV2 corrInterval = corrIntervalDao.queryForId(corrIntervalId);
 
 				for (int dataAnalysisId : corrInterval.getDataAnalysis()) {
 					if (LoadOrCalculateCorrInterval.removeCorrIntervalCalculations(corrInterval.getId(), dataAnalysisId, connectionSource)) {

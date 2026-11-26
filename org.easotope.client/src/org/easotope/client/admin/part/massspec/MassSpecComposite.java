@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -38,6 +38,7 @@ import org.easotope.client.core.adaptors.LoggingPaintAdaptor;
 import org.easotope.client.core.part.ChainedPart;
 import org.easotope.client.core.part.EditorComposite;
 import org.easotope.client.core.widgets.VText;
+import org.easotope.framework.dbcore.DatabaseConstants;
 import org.easotope.shared.admin.cache.massspec.MassSpecCache;
 import org.easotope.shared.admin.cache.massspec.massspec.MassSpecCacheMassSpecGetListener;
 import org.easotope.shared.admin.cache.massspec.massspec.MassSpecCacheMassSpecSaveListener;
@@ -143,7 +144,7 @@ public class MassSpecComposite extends EditorComposite implements MassSpecCacheM
 		gridData.grabExcessHorizontalSpace = true;
 		gridData.heightHint = GuiConstants.MULTI_LINE_INPUT_HEIGHT;
 		description.setLayoutData(gridData);
-		description.setTextLimit(GuiConstants.LONG_TEXT_INPUT_LIMIT);
+		description.setTextLimit(DatabaseConstants.MAX_STRING_LENGTH);
 		description.addListener(SWT.KeyUp, new LoggingAdaptor() {
 			@Override
 			public void loggingHandleEvent(Event event) {

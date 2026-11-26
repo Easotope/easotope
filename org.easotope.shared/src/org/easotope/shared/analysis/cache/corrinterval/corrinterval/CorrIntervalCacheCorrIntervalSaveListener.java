@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -27,10 +27,11 @@
 
 package org.easotope.shared.analysis.cache.corrinterval.corrinterval;
 
-import org.easotope.shared.analysis.tables.CorrIntervalV1;
+import org.easotope.shared.analysis.tables.CorrIntervalV2;
 import org.easotope.shared.core.cache.CacheListener;
 
 public interface CorrIntervalCacheCorrIntervalSaveListener extends CacheListener {
-	public void corrIntervalSaveCompleted(int commandId, CorrIntervalV1 corrInterval);
+	public void corrIntervalSaveCompleted(int commandId, CorrIntervalV2 corrInterval);
 	public void corrIntervalSaveError(int commandId, String message);
+	public void corrIntervalRequestResend(int commandId, String message);
 }

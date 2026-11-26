@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -31,7 +31,9 @@ import org.easotope.shared.analysis.cache.corrinterval.corrinterval.CorrInterval
 import org.easotope.shared.analysis.cache.corrinterval.corrintervalcomp.CorrIntervalCompPlugin;
 import org.easotope.shared.analysis.cache.corrinterval.corrintervallist.CorrIntervalListPlugin;
 import org.easotope.shared.analysis.cache.corrinterval.repstepparams.RepStepParamsPlugin;
-import org.easotope.shared.analysis.tables.CorrIntervalV1;
+import org.easotope.shared.analysis.cache.corrinterval.session.SessionListPlugin;
+import org.easotope.shared.analysis.cache.corrinterval.session.SessionPlugin;
+import org.easotope.shared.analysis.tables.CorrIntervalV2;
 import org.easotope.shared.analysis.tables.RepStepParams;
 import org.easotope.shared.core.cache.AbstractCache;
 import org.easotope.shared.core.cache.CacheListener;
@@ -41,6 +43,8 @@ public class CorrIntervalCache extends AbstractCache {
 	private CorrIntervalPlugin corrIntervalPlugin = new CorrIntervalPlugin();
 	private CorrIntervalCompPlugin corrIntervalCompPlugin = new CorrIntervalCompPlugin();
 	private RepStepParamsPlugin repStepParamsPlugin = new RepStepParamsPlugin();
+	private SessionPlugin sessionPlugin = new SessionPlugin();
+	private SessionListPlugin sessionListPlugin = new SessionListPlugin();
 
 	public static CorrIntervalCache getInstance() {
 		return (CorrIntervalCache) AbstractCache.getCacheInstanceForThisThread(CorrIntervalCache.class);
@@ -51,6 +55,8 @@ public class CorrIntervalCache extends AbstractCache {
 		addPlugin(corrIntervalPlugin);
 		addPlugin(corrIntervalCompPlugin);
 		addPlugin(repStepParamsPlugin);
+		addPlugin(sessionPlugin);
+		addPlugin(sessionListPlugin);
 	}
 
 	public int corrIntervalListGet(int massSpecId, CacheListener listener) {
@@ -61,8 +67,8 @@ public class CorrIntervalCache extends AbstractCache {
 		return getObject(corrIntervalPlugin, listener, corrIntervalId);
 	}
 
-	public int corrIntervalSave(CorrIntervalV1 corrInterval, CacheListener listener) {
-		return saveObject(corrIntervalPlugin, listener, corrInterval);
+	public int corrIntervalSave(CorrIntervalV2 corrInterval, boolean confirmed, CacheListener listener) {
+		return saveObject(corrIntervalPlugin, listener, corrInterval, confirmed);
 	}
 
 	public int corrIntervalCompGet(int corrIntervalId, int dataAnalysisId, CacheListener listener) {
@@ -71,5 +77,17 @@ public class CorrIntervalCache extends AbstractCache {
 
 	public int repStepParametersSave(RepStepParams repStepParams, CacheListener listener) {
 		return saveObject(repStepParamsPlugin, listener, repStepParams);		
+	}
+
+	public int sessionListGet(int massSpecId, CacheListener listener) {
+		return getObject(sessionListPlugin, listener, massSpecId);
+	}
+
+	public int sessionAdd(int massSpecId, long validFrom, CacheListener listener) {
+		return saveObject(sessionPlugin, listener, massSpecId, validFrom);
+	}
+
+	public int sessionDelete(int sessionId, CacheListener listener) {
+		return deleteObject(sessionPlugin, listener, sessionId);
 	}
 }

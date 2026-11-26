@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -41,6 +41,7 @@ import org.easotope.client.core.widgets.SortedCombo;
 import org.easotope.client.core.widgets.VSelectList;
 import org.easotope.client.core.widgets.VSelectListListener;
 import org.easotope.client.core.widgets.VText;
+import org.easotope.framework.dbcore.DatabaseConstants;
 import org.easotope.shared.admin.cache.sampletype.SampleTypeCache;
 import org.easotope.shared.admin.cache.sampletype.sampletypelist.SampleTypeCacheSampleTypeListGetListener;
 import org.easotope.shared.admin.cache.sampletype.sampletypelist.SampleTypeList;
@@ -171,7 +172,7 @@ public class SampleComposite extends EditorComposite implements UserCacheUserLis
 		gridData = new GridData();
 		gridData.widthHint = GuiConstants.SHORT_TEXT_INPUT_WIDTH;
 		name.setLayoutData(gridData);
-		name.setTextLimit(GuiConstants.LONG_TEXT_INPUT_LIMIT);
+		name.setTextLimit(DatabaseConstants.MAX_STRING_LENGTH);
 		name.addListener(SWT.KeyUp, new LoggingAdaptor() {
 			@Override
 			public void loggingHandleEvent(Event event) {
@@ -217,7 +218,7 @@ public class SampleComposite extends EditorComposite implements UserCacheUserLis
 		gridData.grabExcessHorizontalSpace = true;
 		gridData.heightHint = GuiConstants.MULTI_LINE_INPUT_HEIGHT;
 		description.setLayoutData(gridData);
-		description.setTextLimit(GuiConstants.LONG_TEXT_INPUT_LIMIT);
+		description.setTextLimit(DatabaseConstants.MAX_STRING_LENGTH);
 		description.addListener(SWT.KeyUp, new LoggingAdaptor() {
 			@Override
 			public void loggingHandleEvent(Event event) {

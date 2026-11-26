@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -72,10 +72,18 @@ public class DoubleTools {
 				for (int i=eIndex+e.length(); i<string.length(); i++) {
 					char ch = string.charAt(i);
 
-					if (ch == decimalFormatSymbols.getMinusSign()) {
+					int digit = ch - '0';
+
+					// the exponent string may come from either String.valueOf(), which is
+					// locale-independent and always emits an ASCII '-', or from DecimalFormat,
+					// which emits the locale's minus sign. accept both, and pass through
+					// anything unrecognized rather than indexing superDigits out of bounds.
+					if (digit >= 0 && digit < superDigits.length) {
+						buf.append(superDigits[digit]);
+					} else if (ch == '-' || ch == decimalFormatSymbols.getMinusSign()) {
 						buf.append(superMinus);
 					} else {
-						buf.append(superDigits[ch - '0']);
+						buf.append(ch);
 					}
 				}
 

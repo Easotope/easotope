@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -45,6 +45,7 @@ public abstract class Processor {
 	private volatile boolean stopping = false;
 	private volatile boolean pausing = false;
 	private volatile boolean paused = false;
+	private volatile String upgradeMessage = null;
 
 	private volatile int numCommandsExecuted = 0;
 	private volatile int numDbErrors = 0;
@@ -106,6 +107,15 @@ public abstract class Processor {
 
 	public boolean isPaused() {
 		return paused;
+	}
+
+	public void setUpgradeMessage(String upgradeMessage) {
+		this.upgradeMessage = upgradeMessage;
+	}
+
+	/** The current database upgrade step for display, or null when no upgrade is running. */
+	public String getUpgradeMessage() {
+		return upgradeMessage;
 	}
 
 	public void incNumDbErrors() {

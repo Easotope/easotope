@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -32,4 +32,5 @@ public class DatabaseConstants {
 	public static final int ADMIN_USER_ID = 1;
 	public static final long EMPTY_DATE = Long.MIN_VALUE;
 	public static final long MAX_DATE = Long.MAX_VALUE;
+	public static final int MAX_STRING_LENGTH = 255;
 }

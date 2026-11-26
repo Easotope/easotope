@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -35,6 +35,8 @@ public class ReplicateDeleted extends Event {
 	private static final long serialVersionUID = 1L;
 
 	private int replicateId;
+	private long date;
+	private int massSpecId;
 	private int sampleId;
 	private boolean sampleHasChildren;
 	private int projectId;
@@ -44,8 +46,10 @@ public class ReplicateDeleted extends Event {
 		return true;
 	}
 
-	public ReplicateDeleted(int replicateId, int sampleId, boolean sampleHasChildren, int projectId) {
+	public ReplicateDeleted(int replicateId, long date, int massSpecId, int sampleId, boolean sampleHasChildren, int projectId) {
 		this.replicateId = replicateId;
+		this.date = date;
+		this.massSpecId = massSpecId;
 		this.sampleId = sampleId;
 		this.sampleHasChildren = sampleHasChildren;
 		this.projectId = projectId;
@@ -53,6 +57,14 @@ public class ReplicateDeleted extends Event {
 
 	public int getReplicateId() {
 		return replicateId;
+	}
+
+	public long getDate() {
+		return date;
+	}
+
+	public int getMassSpecId() {
+		return massSpecId;
 	}
 
 	public int getSampleId() {

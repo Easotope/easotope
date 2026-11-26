@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -33,7 +33,7 @@ import org.easotope.framework.dbcore.DatabaseConstants;
 import org.easotope.framework.dbcore.util.RawFileManager;
 import org.easotope.shared.rawdata.tables.AcquisitionInputV0;
 import org.easotope.shared.rawdata.tables.Project;
-import org.easotope.shared.rawdata.tables.ReplicateV1;
+import org.easotope.shared.rawdata.tables.old.ReplicateV1;
 import org.easotope.shared.rawdata.tables.Sample;
 
 import com.j256.ormlite.dao.Dao;

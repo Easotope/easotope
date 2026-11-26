@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -266,6 +266,7 @@ public class ObjSocket implements Runnable {
 				bytes = Compression.decompress(bytes);
 			} catch (DataFormatException exception) {
 				Log.getInstance().log(Level.DEBUG, this, MessageFormat.format(Messages.objSocket_decompressionError, id), exception);
+				return null;
 			}
 			
 			object = Serialization.bytesToObject(bytes);

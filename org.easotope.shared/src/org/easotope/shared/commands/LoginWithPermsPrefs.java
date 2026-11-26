@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -62,6 +62,13 @@ public class LoginWithPermsPrefs extends Login {
 
 	@Override
 	public void execute(ConnectionSource connectionSource, RawFileManager rawFileManager, Hashtable<String,Object> authenticationObjects) throws Exception{
+		// these fields are also results sent back to the client, so the client controls their incoming
+		// values; clear them so forged ones can never survive a failed authentication (permissions
+		// in particular is an authentication object)
+		permissions = null;
+		preferences = null;
+		tableLayouts = null;
+
 		super.execute(connectionSource, 	rawFileManager, authenticationObjects);
 
 		if (getStatus() != Status.OK || getUser() == null) {

@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -45,7 +45,7 @@ import org.easotope.shared.analysis.cache.analysis.repanalysislist.AnalysisCache
 import org.easotope.shared.analysis.cache.analysis.repanalysislist.RepAnalysisList;
 import org.easotope.shared.analysis.cache.corrinterval.CorrIntervalCache;
 import org.easotope.shared.analysis.cache.corrinterval.corrinterval.CorrIntervalCacheCorrIntervalGetListener;
-import org.easotope.shared.analysis.tables.CorrIntervalV1;
+import org.easotope.shared.analysis.tables.CorrIntervalV2;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.layout.GridLayout;
@@ -64,7 +64,7 @@ public class CorrIntervalComposite extends ChainedComposite implements AnalysisC
 
 	private int currentlySelectedCorrIntervalId = DatabaseConstants.EMPTY_DB_ID;
 	private int waitingForCommandId = Command.UNDEFINED_ID;
-	private CorrIntervalV1 currentCorrInterval = null;
+	private CorrIntervalV2 currentCorrInterval = null;
 
 	public CorrIntervalComposite(ChainedPart chainedPart, Composite parent, int style) {
 		super(chainedPart, parent, style);
@@ -234,7 +234,7 @@ public class CorrIntervalComposite extends ChainedComposite implements AnalysisC
 		getChainedPart().raiseError(message);
 	}
 
-	private void newCorrInterval(CorrIntervalV1 corrInterval) {
+	private void newCorrInterval(CorrIntervalV2 corrInterval) {
 		waitingForCommandId = Command.UNDEFINED_ID;
 		getChainedPart().setCursor();
 
@@ -251,14 +251,14 @@ public class CorrIntervalComposite extends ChainedComposite implements AnalysisC
 	}
 
 	@Override
-	public void corrIntervalGetCompleted(int commandId, CorrIntervalV1 corrInterval) {
+	public void corrIntervalGetCompleted(int commandId, CorrIntervalV2 corrInterval) {
 		if (waitingForCommandId == commandId) {
 			newCorrInterval(corrInterval);
 		}
 	}
 
 	@Override
-	public void corrIntervalUpdated(int commandId, CorrIntervalV1 corrInterval) {
+	public void corrIntervalUpdated(int commandId, CorrIntervalV2 corrInterval) {
 		if (currentCorrInterval != null && corrInterval.getId() == currentCorrInterval.getId()) {
 			newCorrInterval(corrInterval);
 		}

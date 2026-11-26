@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -100,51 +100,6 @@ public class SampleAnalysisPart extends ChainedPart {
 		formData.right = new FormAttachment(100);
 		formData.bottom = new FormAttachment(100);
 		tableComposite.setLayoutData(formData);
-
-//		Composite composite = new Composite(getParent(), SWT.NONE);
-//		formData = new FormData();
-//		formData.top = new FormAttachment(corrIntervalComposite);
-//		formData.left = new FormAttachment(0);
-//		formData.right = new FormAttachment(30);
-//		formData.bottom = new FormAttachment(80);
-//		composite.setLayoutData(formData);
-//		composite.setLayout(new FormLayout());
-
-//		repStepSelectorComposite = new RepStepSelectorComposite(this, composite, SWT.NONE);
-//		formData = new FormData();
-//		formData.top = new FormAttachment(0);
-//		formData.left = new FormAttachment(0);
-//		formData.right = new FormAttachment(100);
-//		formData.bottom = new FormAttachment(50);
-//		repStepSelectorComposite.setLayoutData(formData);
-//
-//		errorComposite = new ErrorComposite(this, composite, SWT.NONE);
-//		formData = new FormData();
-//		formData.top = new FormAttachment(repStepSelectorComposite);
-//		formData.left = new FormAttachment(0);
-//		formData.right = new FormAttachment(100);
-//		formData.bottom = new FormAttachment(100);
-//		errorComposite.setLayoutData(formData);
-//
-//		repStepsComposite = new RepStepsComposite(this, getParent(), SWT.NONE);
-//		formData = new FormData();
-//		formData.top = new FormAttachment(0);
-//		formData.left = new FormAttachment(corrIntervalComposite);
-//		formData.right = new FormAttachment(100);
-//		formData.bottom = new FormAttachment(80);
-//		repStepsComposite.setLayoutData(formData);
-//
-//		timeSelectorComposite = new TimeSelector(this, getParent(), SWT.NONE);
-//		formData = new FormData();
-//		formData.top = new FormAttachment(composite);
-//		formData.left = new FormAttachment(0);
-//		formData.right = new FormAttachment(100);
-//		formData.bottom = new FormAttachment(100);
-//		timeSelectorComposite.setLayoutData(formData);
-//
-//		timeSelectorComposite.addChild(corrIntervalComposite);
-//		corrIntervalComposite.addChild(repStepSelectorComposite);
-//		repStepSelectorComposite.addChild(repStepsComposite);
 	}
 
 	@Override

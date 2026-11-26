@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -31,7 +31,11 @@ import org.easotope.client.core.Transform2D;
 
 
 public class CoordinateTransform {
-	private final double PAN_SPEED = 2;
+	/**
+	 * Pixels kept free at each end of the data range, so that a marker drawn wider than one
+	 * pixel at the first or last time isn't cut off by the canvas edge.
+	 */
+	public static final int EDGE_PIXELS = 1;
 
 	private double[] tempPoint = new double[] { 0.0d, 0.0d };
 
@@ -64,11 +68,11 @@ public class CoordinateTransform {
 	}
 
 	void updateCanvasSizeX(int canvasSizeX) {
-		tempPoint[0] = 0.5d;
+		tempPoint[0] = EDGE_PIXELS + 0.5d;
 		mainTransform.inverseTransform(tempPoint);
 		double tempTimeInMinutesAtFirstPixel = tempPoint[0];
 
-		tempPoint[0] = canvasMaxX + 0.5d;
+		tempPoint[0] = canvasMaxX - EDGE_PIXELS + 0.5d;
 		mainTransform.inverseTransform(tempPoint);
 		double tempTimeInMinutesAtLastPixel = tempPoint[0];
 
@@ -77,22 +81,34 @@ public class CoordinateTransform {
 		updateVisibleDataRange(tempTimeInMinutesAtFirstPixel, tempTimeInMinutesAtLastPixel);
 	}
 
-	void updateDataRange(int startTimeInMinutes, int endTimeInMinutes) {
-		if (startTimeInMinutes < this.startTimeInMinutes) {
-			this.startTimeInMinutes = startTimeInMinutes;
-		}
+	/**
+	 * The range can shrink as well as grow. The view is moved, or narrowed, to stay inside it.
+	 */
+	void setDataRange(int startTimeInMinutes, int endTimeInMinutes) {
+		this.startTimeInMinutes = startTimeInMinutes;
+		this.endTimeInMinutes = endTimeInMinutes;
 
-		if (endTimeInMinutes > this.endTimeInMinutes) {
-			this.endTimeInMinutes = endTimeInMinutes;
+		if (pixelXToTimeInMinutes(canvasMaxX - EDGE_PIXELS) - pixelXToTimeInMinutes(EDGE_PIXELS) > endTimeInMinutes - startTimeInMinutes) {
+			updateVisibleDataRange(startTimeInMinutes, endTimeInMinutes);
+		} else {
+			forceEndPoints(mainTransform);
 		}
+	}
+
+	int getStartTimeInMinutes() {
+		return startTimeInMinutes;
+	}
+
+	int getEndTimeInMinutes() {
+		return endTimeInMinutes;
 	}
 
 	void updateVisibleDataRange(double timeInMinutesAtFirstPixel, double timeInMinutesAtLastPixel) {
 		mainTransform.identity();
 
-		double scaleX = (double) canvasMaxX / (timeInMinutesAtLastPixel - timeInMinutesAtFirstPixel);
+		double scaleX = (double) Math.max(1, canvasMaxX - 2 * EDGE_PIXELS) / (timeInMinutesAtLastPixel - timeInMinutesAtFirstPixel);
 		mainTransform.scale(scaleX, 1.0d);
-		mainTransform.translate(-timeInMinutesAtFirstPixel + 0.5d / scaleX, 0);
+		mainTransform.translate(-timeInMinutesAtFirstPixel + (EDGE_PIXELS + 0.5d) / scaleX, 0);
 
 		magnification = Double.NaN;
 		magnificationTransform = null;
@@ -101,15 +117,14 @@ public class CoordinateTransform {
 	void gestureBegin(int mouseX) {
 		magnifyAroundMouseX = mouseX;
 
-		tempPoint[0] = 0.5d;
+		tempPoint[0] = EDGE_PIXELS + 0.5d;
 		mainTransform.inverseTransform(tempPoint);
 		double startTimeX = tempPoint[0];
 
-		tempPoint[0] = (double) canvasMaxX + 0.5d;
+		tempPoint[0] = (double) canvasMaxX - EDGE_PIXELS + 0.5d;
 		mainTransform.inverseTransform(tempPoint);
 		double endTimeX = tempPoint[0];
 
-		//TODO there should probably be a maximum, too, that limits the scale to one minute per pixel
 		minimumAllowableMagnification = (endTimeX - startTimeX) / (endTimeInMinutes - startTimeInMinutes);
 	}
 
@@ -118,11 +133,10 @@ public class CoordinateTransform {
 		magnificationTransform = null;
 	}
 
-	public void gesturePan(int xDirection) {
-		if (xDirection == 0) {
-			return;
-		}
-
+	/**
+	 * Moves the content by this many pixels. Positive moves it right, showing earlier times.
+	 */
+	void pan(double pixels) {
 		tempPoint[0] = 0.0d;
 		mainTransform.inverseTransform(tempPoint);
 		double timeInMinutesAtZeroPixel = tempPoint[0];
@@ -131,7 +145,7 @@ public class CoordinateTransform {
 		mainTransform.inverseTransform(tempPoint);
 		double timeInMinutesAtOnePixel = tempPoint[0];
 
-		mainTransform.translate((timeInMinutesAtOnePixel - timeInMinutesAtZeroPixel) * xDirection * PAN_SPEED, 0.0d);
+		mainTransform.translate((timeInMinutesAtOnePixel - timeInMinutesAtZeroPixel) * pixels, 0.0d);
 
 		forceEndPoints(mainTransform);
 	}
@@ -155,7 +169,7 @@ public class CoordinateTransform {
 	}
 
 	private void forceEndPoints(Transform2D transform) {
-		tempPoint[0] = 0.5d;
+		tempPoint[0] = EDGE_PIXELS + 0.5d;
 		transform.inverseTransform(tempPoint);
 		double tempTimeInMinutesAtFirstPixel = tempPoint[0];
 
@@ -163,7 +177,7 @@ public class CoordinateTransform {
 			transform.translate(tempTimeInMinutesAtFirstPixel - startTimeInMinutes, 0);
 		}
 
-		tempPoint[0] = canvasMaxX + 0.5d;
+		tempPoint[0] = canvasMaxX - EDGE_PIXELS + 0.5d;
 		transform.inverseTransform(tempPoint);
 		double tempTimeInMinutesAtLastPixel = tempPoint[0];
 

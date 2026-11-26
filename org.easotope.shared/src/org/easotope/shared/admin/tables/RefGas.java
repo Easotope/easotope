@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -161,6 +161,6 @@ public class RefGas extends TableObjectWithIntegerId {
 	}
 
 	public boolean validForTime(long date) {
-		return date > validFrom && date < validUntil;
+		return date >= validFrom && date <= validUntil;
 	}
 }

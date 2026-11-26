@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -154,10 +154,18 @@ public class ServerProcessor extends ThreadProcessor implements ObjSocketListene
 		}
 	}
 
+	@Override
+	protected void replyDelivered() {
+		synchronized (socketStatus) {
+			socketStatus.setReplyBeingDelivered(false);
+			socketStatus.notifyAll();
+		}
+	}
+
 	public void objSocketConnected(ObjSocket objSocket) {
 		synchronized (socketStatus) {
 			socketStatus.markOpen();
-			socketStatus.notify();
+			socketStatus.notifyAll();
 		}
 	}
 
@@ -165,7 +173,19 @@ public class ServerProcessor extends ThreadProcessor implements ObjSocketListene
 		if (object instanceof Command) {
 			synchronized (socketStatus) {
 				socketStatus.setCommand((Command) object);
-				socketStatus.notify();
+				socketStatus.setReplyBeingDelivered(true);
+				socketStatus.notifyAll();
+
+				// Events read after this reply must not reach the caches before the reply does.
+				// This thread holds ObjSocket's listener lock here, so the processor thread must
+				// not call closeConnection() between taking the reply and replyDelivered().
+				while (socketStatus.getReplyBeingDelivered() && !socketStatus.getClosed()) {
+					try {
+						socketStatus.wait();
+					} catch (InterruptedException e) {
+						// do nothing
+					}
+				}
 			}
 
 		} else if (object instanceof Event) {
@@ -177,14 +197,15 @@ public class ServerProcessor extends ThreadProcessor implements ObjSocketListene
 	public void objSocketClosed(ObjSocket objSocket) {
 		synchronized (socketStatus) {
 			socketStatus.markClosed();
-			socketStatus.notify();
+			socketStatus.notifyAll();
 		}
 	}
-	
+
 	private class SocketStatus {
 		private volatile boolean open = false;
 		private volatile boolean closed = false;
 		private volatile Command command = null;
+		private volatile boolean replyBeingDelivered = false;
 
 		private void markOpen() {
 			this.open = true;
@@ -208,6 +229,14 @@ public class ServerProcessor extends ThreadProcessor implements ObjSocketListene
 		
 		private Command getCommand() {
 			return command;
+		}
+
+		private void setReplyBeingDelivered(boolean replyBeingDelivered) {
+			this.replyBeingDelivered = replyBeingDelivered;
+		}
+
+		private boolean getReplyBeingDelivered() {
+			return replyBeingDelivered;
 		}
 	}
 

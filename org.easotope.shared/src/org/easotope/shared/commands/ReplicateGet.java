@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -41,7 +41,7 @@ import org.easotope.shared.core.tables.Permissions;
 import org.easotope.shared.rawdata.Acquisition;
 import org.easotope.shared.rawdata.tables.AcquisitionInputV0;
 import org.easotope.shared.rawdata.tables.AcquisitionParsedV2;
-import org.easotope.shared.rawdata.tables.ReplicateV1;
+import org.easotope.shared.rawdata.tables.ReplicateV2;
 import org.easotope.shared.rawdata.tables.Sample;
 
 import com.j256.ormlite.dao.Dao;
@@ -52,14 +52,14 @@ public class ReplicateGet extends Command {
 	private static final long serialVersionUID = 1L;
 
 	private int replicateId;
-	private ReplicateV1 replicate;
+	private ReplicateV2 replicate;
 	private ArrayList<Acquisition> acquisitions;
 	private Integer projectId;
 	private SampleType sampleType;
 
 	@Override
 	public boolean authenticate(ConnectionSource connectionSource, RawFileManager rawFileManager, Hashtable<String,Object> authenticationObjects) throws Exception {
-		Dao<ReplicateV1,Integer> replicateDao = DaoManager.createDao(connectionSource, ReplicateV1.class);
+		Dao<ReplicateV2,Integer> replicateDao = DaoManager.createDao(connectionSource, ReplicateV2.class);
 		replicate = replicateDao.queryForId(replicateId);
 
 		User user = (User) authenticationObjects.get(AuthenticationKeys.USER);
@@ -70,7 +70,7 @@ public class ReplicateGet extends Command {
 
 	@Override
 	public void execute(ConnectionSource connectionSource, RawFileManager rawFileManager, Hashtable<String,Object> authenticationObjects) throws Exception {
-		Dao<ReplicateV1,Integer> replicateDao = DaoManager.createDao(connectionSource, ReplicateV1.class);
+		Dao<ReplicateV2,Integer> replicateDao = DaoManager.createDao(connectionSource, ReplicateV2.class);
 		replicate = replicateDao.queryForId(replicateId);
 
 		Dao<AcquisitionInputV0,Integer> acquisitionInputDao = DaoManager.createDao(connectionSource, AcquisitionInputV0.class);
@@ -106,7 +106,7 @@ public class ReplicateGet extends Command {
 		this.replicateId = replicateId;
 	}
 
-	public ReplicateV1 getReplicate() {
+	public ReplicateV2 getReplicate() {
 		return replicate;
 	}
 

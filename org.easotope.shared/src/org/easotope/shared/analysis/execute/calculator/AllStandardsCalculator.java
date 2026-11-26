@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -35,6 +35,7 @@ import org.easotope.shared.analysis.execute.AnalysisCalculator;
 import org.easotope.shared.analysis.execute.AnalysisWithParameters;
 import org.easotope.shared.analysis.execute.CalculationError;
 import org.easotope.shared.analysis.execute.RepStepCalculator;
+import org.easotope.shared.analysis.execute.StepCalculator;
 import org.easotope.shared.analysis.execute.dependency.DependencyManager;
 import org.easotope.shared.analysis.execute.dependency.DependencyManagerListener;
 import org.easotope.shared.analysis.execute.dependency.DependencyPlugin;
@@ -44,7 +45,7 @@ import org.easotope.shared.core.scratchpad.Pad.Status;
 import org.easotope.shared.core.scratchpad.ReplicatePad;
 import org.easotope.shared.core.scratchpad.ReplicatePad.ReplicateType;
 import org.easotope.shared.core.scratchpad.ScratchPad;
-import org.easotope.shared.rawdata.tables.ReplicateV1;
+import org.easotope.shared.rawdata.tables.ReplicateV2;
 
 public class AllStandardsCalculator extends AnalysisCalculator implements DependencyManagerListener {
 	private enum State { ValidateNumbers, FetchDependency, Execute, IncrementNumbers, Terminating, Finished };
@@ -72,6 +73,11 @@ public class AllStandardsCalculator extends AnalysisCalculator implements Depend
 		for (ReplicatePad replicatePad : replicatePadArray) {
 			replicatePad.setValue(Pad.ANALYSIS, dataAnalysis.getAnalysis().getName());
 			replicatePad.setValue(Pad.ANALYSIS_STATUS, Status.OK);
+		}
+
+		for (StepCalculator stepCalculator : dataAnalysis.getStepCalculators()) {
+			((RepStepCalculator) stepCalculator).setGraphDataWanted(false);
+			((RepStepCalculator) stepCalculator).resetStepCache();
 		}
 	}
 
@@ -128,7 +134,7 @@ public class AllStandardsCalculator extends AnalysisCalculator implements Depend
 					dependencyManagers.add(0, dependencyManager);
 
 					if (dependencyManager != null) {
-						dependencyManager.execute((ReplicateV1) replicatePadArray[currentScratchPadItem].getVolatileData(AnalysisConstants.VOLATILE_DATA_REPLICATE), currentNode);
+						dependencyManager.execute((ReplicateV2) replicatePadArray[currentScratchPadItem].getVolatileData(AnalysisConstants.VOLATILE_DATA_REPLICATE), currentNode);
 
 						if (!dependencyManager.allDependenciesAreLoaded()) {
 							dependencyManager.addListener(this);
@@ -159,6 +165,7 @@ public class AllStandardsCalculator extends AnalysisCalculator implements Depend
 								CalculationError calculationError = new CalculationError(currentReplicatePad, dataAnalysis.getStepControllers()[currentRepStepNumber], plugin.getErrorMessage());
 								calculationErrors.add(calculationError);
 								currentReplicatePad.setVolatileData(AnalysisConstants.VOLATILE_DATA_HAS_ERRORS, true);
+								currentNode.resetStepCache();
 							}
 						}
 
@@ -177,6 +184,7 @@ public class AllStandardsCalculator extends AnalysisCalculator implements Depend
 							CalculationError calculationError = new CalculationError(currentReplicatePad, dataAnalysis.getStepControllers()[currentRepStepNumber], message);
 							calculationErrors.add(calculationError);
 							currentReplicatePad.setVolatileData(AnalysisConstants.VOLATILE_DATA_HAS_ERRORS, true);
+							currentNode.resetStepCache();
 						}
 					}
 					
@@ -189,6 +197,7 @@ public class AllStandardsCalculator extends AnalysisCalculator implements Depend
 					currentScratchPadItem++;
 
 					if (currentScratchPadItem >= scratchPad.getChildren().size()) {
+						((RepStepCalculator) dataAnalysis.getStepCalculators()[currentRepStepNumber]).resetStepCache();
 						currentScratchPadItem = 0;
 						currentRepStepNumber++;
 					}

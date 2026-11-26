@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -29,170 +29,82 @@ package org.easotope.client.analysis.part.analysis.replicate.timeselector;
 
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
+import java.util.Collection;
 import java.util.HashMap;
 
-import org.easotope.shared.analysis.cache.corrinterval.corrintervallist.CorrIntervalList;
-import org.easotope.shared.analysis.cache.corrinterval.corrintervallist.CorrIntervalListItem;
-import org.easotope.shared.rawdata.cache.input.replicatelist.ReplicateList;
-import org.easotope.shared.rawdata.cache.input.replicatelist.ReplicateListItem;
-import org.easotope.shared.rawdata.cache.input.scanlist.ScanList;
-import org.easotope.shared.rawdata.cache.input.scanlist.ScanListItem;
+import org.easotope.shared.analysis.cache.timeline.TimelineBucket;
+import org.easotope.shared.analysis.cache.timeline.TimelineCorrInterval;
+import org.easotope.shared.analysis.cache.timeline.TimelineReplicate;
+import org.easotope.shared.analysis.cache.timeline.TimelineScan;
+import org.easotope.shared.analysis.cache.timeline.TimelineSession;
 
 public class RenderableItems {
-	private ReplicateList sampleList = null;
-	private ReplicateList standardList = null;
-	private ScanList scanList = null;
-	private CorrIntervalList corrIntervalList = null;
 	private DateAndObject[] sortedRenderableItems = new DateAndObject[0];
-	private HashMap<Integer,ReplicateListItem> idToReplicateListItem = new HashMap<Integer,ReplicateListItem>();
-	private HashMap<ReplicateListItem,Integer> replicateListItemToId = new HashMap<ReplicateListItem,Integer>();
-	private HashMap<CorrIntervalListItem,Integer> corrIntervalListItemToId = new HashMap<CorrIntervalListItem,Integer>();
-	private HashMap<CorrIntervalListItem,CorrIntervalListItem> followingCorrIntervalListItem = new HashMap<CorrIntervalListItem,CorrIntervalListItem>();
+	private HashMap<Integer,TimelineReplicate> idToReplicate = new HashMap<Integer,TimelineReplicate>();
+	private HashMap<Integer,TimelineCorrInterval> idToCorrInterval = new HashMap<Integer,TimelineCorrInterval>();
 
 	void reset() {
-		sampleList = null;
-		standardList = null;
-		scanList = null;
-		corrIntervalList = null;
 		sortedRenderableItems = new DateAndObject[0];
-		idToReplicateListItem.clear();
-		replicateListItemToId.clear();
-		corrIntervalListItemToId.clear();
-		followingCorrIntervalListItem.clear();
+		idToReplicate.clear();
+		idToCorrInterval.clear();
 	}
 
-	boolean isReady() {
-		return sampleList != null && standardList != null && corrIntervalList != null && scanList != null;
-	}
-
-	void setSampleList(ReplicateList sampleList) {
-		this.sampleList = sampleList;
-		generateSortedRenderableItems();
-	}
-
-	void setStandardList(ReplicateList standardList) {
-		this.standardList = standardList;
-		generateSortedRenderableItems();
-	}
-
-	public void setScanList(ScanList scanList) {
-		this.scanList = scanList;
-		generateSortedRenderableItems();
-	}
-
-	CorrIntervalList getCorrIntervalList() {
-		return corrIntervalList;
-	}
-
-	void setCorrIntervalList(CorrIntervalList corrIntervalList) {
-		this.corrIntervalList = corrIntervalList;
-		generateSortedRenderableItems();
-
-		ArrayList<DateAndObject> sortedCorrIntervalList = new ArrayList<DateAndObject>();
-
-		for (Integer key : corrIntervalList.keySet()) {
-			CorrIntervalListItem corrIntervalListItem = corrIntervalList.get(key);
-			sortedCorrIntervalList.add(new DateAndObject(corrIntervalListItem.getDate(), corrIntervalListItem));
-		}
-
-		Collections.sort(sortedCorrIntervalList);
-
-		followingCorrIntervalListItem.clear();
-		CorrIntervalListItem precedingCorrIntervalListItem = null;
-
-		for (DateAndObject dateAndObject : sortedCorrIntervalList) {
-			CorrIntervalListItem currentCorrIntervalListItem = (CorrIntervalListItem) dateAndObject.getObject();
-
-			if (precedingCorrIntervalListItem != null) {
-				followingCorrIntervalListItem.put(precedingCorrIntervalListItem, currentCorrIntervalListItem);
-			}
-
-			precedingCorrIntervalListItem = currentCorrIntervalListItem;
-		}
-	}
-
-	DateAndObject[] getSortedRenderableItems() {
-		return sortedRenderableItems;
-	}
-
-	int getStartTimeInMinutes() {
-		return sortedRenderableItems.length == 0 ? 0 : sortedRenderableItems[0].getTimeInMinutes();
-	}
-
-	int getEndTimeInMinutes() {
-		return sortedRenderableItems.length == 0 ? Integer.MAX_VALUE : sortedRenderableItems[sortedRenderableItems.length-1].getTimeInMinutes();
-	}
-
-	private void generateSortedRenderableItems() {
-		if (!isReady()) {
-			return;
-		}
-
-		corrIntervalListItemToId.clear();
-		idToReplicateListItem.clear();
-		replicateListItemToId.clear();
+	/**
+	 * An interval appears in every bucket it overlaps, so it is kept once, by id.
+	 */
+	void setBuckets(Collection<TimelineBucket> buckets) {
+		reset();
 
 		ArrayList<DateAndObject> list = new ArrayList<DateAndObject>();
 
-		for (int id : sampleList.keySet()) {
-			ReplicateListItem item = sampleList.get(id);
-			list.add(new DateAndObject(item.getDate(), item));
-			idToReplicateListItem.put(id, item);
-			replicateListItemToId.put(item, id);
-		}
+		for (TimelineBucket bucket : buckets) {
+			for (TimelineCorrInterval corrInterval : bucket.getCorrIntervals()) {
+				if (!idToCorrInterval.containsKey(corrInterval.getId())) {
+					idToCorrInterval.put(corrInterval.getId(), corrInterval);
+					list.add(new DateAndObject(corrInterval.getValidFrom(), corrInterval));
+				}
+			}
 
-		for (int id : standardList.keySet()) {
-			ReplicateListItem item = standardList.get(id);
-			list.add(new DateAndObject(item.getDate(), item));
-			idToReplicateListItem.put(id, item);
-			replicateListItemToId.put(item, id);
-		}
+			for (TimelineSession session : bucket.getSessions()) {
+				list.add(new DateAndObject(session.getValidFrom(), session));
+			}
 
-		for (int id : scanList.keySet()) {
-			ScanListItem item = scanList.get(id);
-			list.add(new DateAndObject(item.getDate(), item));
-		}
+			for (TimelineReplicate replicate : bucket.getSamples()) {
+				list.add(new DateAndObject(replicate.getDate(), replicate));
+				idToReplicate.put(replicate.getId(), replicate);
+			}
 
-		for (int id : corrIntervalList.keySet()) {
-			CorrIntervalListItem item = corrIntervalList.get(id);
-			list.add(new DateAndObject(item.getDate(), item));
-			corrIntervalListItemToId.put(item, id);
+			for (TimelineReplicate replicate : bucket.getStandards()) {
+				list.add(new DateAndObject(replicate.getDate(), replicate));
+				idToReplicate.put(replicate.getId(), replicate);
+			}
+
+			for (TimelineScan scan : bucket.getScans()) {
+				list.add(new DateAndObject(scan.getDate(), scan));
+			}
 		}
 
 		sortedRenderableItems = list.toArray(new DateAndObject[list.size()]);
 		Arrays.sort(sortedRenderableItems);
 	}
 
-	CorrIntervalListItem getFollowingCorrIntervalListItem(CorrIntervalListItem corrIntervalListItem) {
-		return followingCorrIntervalListItem.get(corrIntervalListItem);
+	DateAndObject[] getSortedRenderableItems() {
+		return sortedRenderableItems;
 	}
 
-	CorrIntervalListItem getCorrIntervalListItemForDate(long date) {
-		CorrIntervalListItem bestChoice = null;
-		long bestChoiceDistance = Long.MAX_VALUE;
+	TimelineCorrInterval getCorrIntervalForDate(long date) {
+		TimelineCorrInterval bestChoice = null;
 
-		for (Integer key : corrIntervalList.keySet()) {
-			CorrIntervalListItem corrIntervalListItem = corrIntervalList.get(key);			
-
-			if (corrIntervalListItem.getDate() <= date && bestChoiceDistance > date - corrIntervalListItem.getDate()) {
-				bestChoice = corrIntervalListItem;
-				bestChoiceDistance = date - corrIntervalListItem.getDate();
+		for (TimelineCorrInterval corrInterval : idToCorrInterval.values()) {
+			if (corrInterval.getValidFrom() <= date && date <= corrInterval.getValidUntil() && (bestChoice == null || corrInterval.getValidFrom() > bestChoice.getValidFrom())) {
+				bestChoice = corrInterval;
 			}
 		}
 
 		return bestChoice;
 	}
 
-	Integer getId(CorrIntervalListItem corrIntervalListItem) {
-		return corrIntervalListItemToId.get(corrIntervalListItem);
-	}
-
-	Integer getId(ReplicateListItem replicateListItem) {
-		return replicateListItemToId.get(replicateListItem);
-	}
-
-	public ReplicateListItem getReplicateListItem(Integer replicateId) {
-		return idToReplicateListItem.get(replicateId);
+	TimelineReplicate getReplicate(int replicateId) {
+		return idToReplicate.get(replicateId);
 	}
 }

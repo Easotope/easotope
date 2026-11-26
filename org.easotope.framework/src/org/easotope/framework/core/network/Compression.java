@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -35,20 +35,22 @@ import java.util.zip.Inflater;
 public class Compression {
 	public static byte[] compress(byte[] bytes) {
 		Deflater dfl = new Deflater();
-		dfl.setLevel(Deflater.BEST_SPEED);
-		dfl.setInput(bytes);
-		dfl.finish();
-
 		ByteArrayOutputStream baos = new ByteArrayOutputStream();
 		byte[] tmp = new byte[4*1024];
 
 		try {
+			dfl.setLevel(Deflater.BEST_SPEED);
+			dfl.setInput(bytes);
+			dfl.finish();
+
 			while (!dfl.finished()) {
 				int size = dfl.deflate(tmp);
 				baos.write(tmp, 0, size);
 			}
 
 		} finally {
+			dfl.end();
+
 			try {
 				baos.close();
 			} catch (Exception ex) {
@@ -61,18 +63,26 @@ public class Compression {
 
 	public static byte[] decompress(byte[] bytes) throws DataFormatException {
 		Inflater iflr = new Inflater();
-		iflr.setInput(bytes);
-
 		ByteArrayOutputStream baos = new ByteArrayOutputStream();
 		byte[] tmp = new byte[4*1024];
 
 		try {
+			iflr.setInput(bytes);
+
 			while (!iflr.finished()) {
 				int size = iflr.inflate(tmp);
+
+				// Truncated input or a preset-dictionary stream: inflate() would return 0 forever.
+				if (size == 0 && !iflr.finished() && (iflr.needsInput() || iflr.needsDictionary())) {
+					throw new DataFormatException("incomplete compressed data");
+				}
+
 				baos.write(tmp, 0, size);
 			}
 
 		} finally {
+			iflr.end();
+
 			try {
 				baos.close();
 			} catch (Exception ex) {

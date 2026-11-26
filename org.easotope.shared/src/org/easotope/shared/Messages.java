@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -52,6 +52,14 @@ public class Messages {
 
 	public static String corrIntervalUpdate_corrIntervalValidFromAlreadyExists;
 	public static String corrIntervalUpdate_corrIntervalDoesNotExist;
+	public static String corrIntervalUpdate_discardsManualSessions;
+
+	public static String sessionAdd_noCorrInterval;
+	public static String sessionAdd_sessionsFromRuns;
+	public static String sessionAdd_alreadyExists;
+	public static String sessionDelete_sessionsFromRuns;
+	public static String sessionDelete_firstSession;
+	public static String sessionDelete_doesNotExist;
 
 	public static String stepParametersUpdate_stepParameterIdMismatch;
 
@@ -277,6 +285,11 @@ public class Messages {
 	public static String disabledStatusUpdate_enabled;
 	
 	public static String co2RefCalculator_missingRefValues;
+
+	public static String databaseUpgrade_step;
+	public static String databaseUpgrade_reparsingScanFiles;
+	public static String databaseUpgrade_reparsingReplicateFiles;
+	public static String databaseUpgrade_recreatingAnalyses;
 
 	static {
 		NLS.initializeMessages(BUNDLE_NAME, Messages.class);

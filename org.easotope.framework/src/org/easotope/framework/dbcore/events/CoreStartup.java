@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -28,6 +28,7 @@
 package org.easotope.framework.dbcore.events;
 
 import java.util.Hashtable;
+import java.util.function.Consumer;
 
 import org.easotope.framework.dbcore.cmdprocessors.Event;
 
@@ -37,11 +38,13 @@ public class CoreStartup extends Event {
 	private boolean isServerMode;
 	private int lastServerVersion;
 	private boolean reparseAcquisitions;
+	private transient Consumer<String> upgradeProgressListener;
 
-	public CoreStartup(boolean isServerMode, int lastServerVersion, boolean reparseAcquisitions) {
+	public CoreStartup(boolean isServerMode, int lastServerVersion, boolean reparseAcquisitions, Consumer<String> upgradeProgressListener) {
 		this.isServerMode = isServerMode;
 		this.lastServerVersion = lastServerVersion;
 		this.reparseAcquisitions = reparseAcquisitions;
+		this.upgradeProgressListener = upgradeProgressListener;
 	}
 
 	public boolean getIsServerMode() {
@@ -54,6 +57,11 @@ public class CoreStartup extends Event {
 
 	public boolean getReparseAcquisitions() {
 		return reparseAcquisitions;
+	}
+
+	/** Receives a displayable message as each database upgrade step starts. */
+	public Consumer<String> getUpgradeProgressListener() {
+		return upgradeProgressListener;
 	}
 
 	@Override

@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -28,6 +28,8 @@
 package org.easotope.shared.plugin.analysis.databaseupgradehandler;
 
 import java.sql.SQLException;
+import java.text.MessageFormat;
+import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -36,12 +38,14 @@ import org.easotope.framework.core.logging.Log.Level;
 import org.easotope.framework.dbcore.tables.RawFile;
 import org.easotope.framework.dbcore.tables.Version;
 import org.easotope.framework.dbcore.util.RawFileManager;
+import org.easotope.shared.Messages;
 import org.easotope.shared.plugin.analysis.initializedhandler.AnalysesCreator;
+import org.easotope.shared.rawdata.InitialRepPadStore;
 import org.easotope.shared.rawdata.compute.ComputeAcquisitionParsed;
 import org.easotope.shared.rawdata.compute.ComputeScanFileParsed;
 import org.easotope.shared.rawdata.tables.AcquisitionInputV0;
 import org.easotope.shared.rawdata.tables.AcquisitionParsedV2;
-import org.easotope.shared.rawdata.tables.ReplicateV1;
+import org.easotope.shared.rawdata.tables.ReplicateV2;
 import org.easotope.shared.rawdata.tables.ScanFileInputV0;
 import org.easotope.shared.rawdata.tables.ScanFileParsedV2;
 import org.easotope.shared.rawdata.tables.ScanV3;
@@ -61,13 +65,25 @@ public abstract class DatabaseUpgrade {
 	public static boolean rebuildAcquisitionsParsed = false;
 	public static boolean rebuildAnalyses = false;
 
-	public static void upgradeFromVersion(int originalServerVersion, boolean reparseAcquisitions, RawFileManager rawFileManager, ConnectionSource connectionSource) {
+	public static void upgradeFromVersion(int originalServerVersion, boolean reparseAcquisitions, RawFileManager rawFileManager, ConnectionSource connectionSource, Consumer<String> progressListener) {
+		int totalSteps = 0;
+		int stepVersion = originalServerVersion;
+
+		for (DatabaseUpgrade databaseUpgrade : list) {
+			if (databaseUpgrade.appliesToVersion() == stepVersion) {
+				totalSteps++;
+				stepVersion = databaseUpgrade.resultsInVersion();
+			}
+		}
+
+		int step = 0;
 		int currentServerVersion = originalServerVersion;
 		rebuildAcquisitionsParsed = rebuildAcquisitionsParsed || reparseAcquisitions;
 
 		for (DatabaseUpgrade databaseUpgrade : list) {
 			if (databaseUpgrade.appliesToVersion() == currentServerVersion) {
 				Log.getInstance().log(Level.INFO, "Upgrading database from version " + databaseUpgrade.appliesToVersion());
+				progressListener.accept(MessageFormat.format(Messages.databaseUpgrade_step, ++step, totalSteps));
 
 				try {
 					if (!databaseUpgrade.upgrade(rawFileManager, connectionSource, originalServerVersion)) {
@@ -93,18 +109,24 @@ public abstract class DatabaseUpgrade {
 		}
 
 		if (rebuildScanFileParsed) {
+			progressListener.accept(Messages.databaseUpgrade_reparsingScanFiles);
+
 			if (!rebuildScanFileParsed(rawFileManager, connectionSource)) {
 				Log.getInstance().log(Level.TERMINAL, DatabaseUpgrade.class, "Failed to reparse ScanFileParsed table. Giving up.");
 			}
 		}
 
 		if (rebuildAcquisitionsParsed) {
+			progressListener.accept(Messages.databaseUpgrade_reparsingReplicateFiles);
+
 			if (!rebuildAcquisitionsParsed(rawFileManager, connectionSource)) {
 				Log.getInstance().log(Level.TERMINAL, DatabaseUpgrade.class, "Failed to reparse AcquisitionParsed table. Giving up.");
 			}
 		}
 
 		if (rebuildAnalyses) {
+			progressListener.accept(Messages.databaseUpgrade_recreatingAnalyses);
+
 			if (!AnalysesCreator.create(connectionSource)) {
 				Log.getInstance().log(Level.TERMINAL, DatabaseUpgrade.class, "Failed to recreate analyses tables. Giving up.");
 			}
@@ -176,18 +198,19 @@ public abstract class DatabaseUpgrade {
 		Log.getInstance().log(Level.INFO, DatabaseUpgrade.class, "Rescanning replicate files...");
 
 		try {
+			InitialRepPadStore.removeAll(connectionSource);
 			removeAllOldTables(connectionSource, AcquisitionParsedV2.class);
 			TableUtils.createTable(connectionSource, AcquisitionParsedV2.class);
 
-			Dao<ReplicateV1,Integer> replicateParsedDao = DaoManager.createDao(connectionSource, ReplicateV1.class);
+			Dao<ReplicateV2,Integer> replicateParsedDao = DaoManager.createDao(connectionSource, ReplicateV2.class);
 			Dao<AcquisitionInputV0,Integer> acquisitionInputDao = DaoManager.createDao(connectionSource, AcquisitionInputV0.class);
 			Dao<AcquisitionParsedV2,Integer> acquisitionParsedDao = DaoManager.createDao(connectionSource, AcquisitionParsedV2.class);
 			Dao<RawFile,Integer> rawFileDao = DaoManager.createDao(connectionSource, RawFile.class);
 
-			CloseableIterator<ReplicateV1> replicateIterator = replicateParsedDao.iterator();
+			CloseableIterator<ReplicateV2> replicateIterator = replicateParsedDao.iterator();
 
 			while (replicateIterator.hasNext()) {
-				ReplicateV1 replicate = replicateIterator.next();
+				ReplicateV2 replicate = replicateIterator.next();
 
 				for (AcquisitionInputV0 acquisitionInput : acquisitionInputDao.queryForEq(AcquisitionInputV0.REPLICATEID_FIELD_NAME, replicate.getId())) {
 					RawFile rawFile = rawFileDao.queryForId(acquisitionInput.getRawFileId());
@@ -245,6 +268,7 @@ public abstract class DatabaseUpgrade {
 		new Upgrade20230220(),
 		new Upgrade20230622(),
 		new Upgrade20231126(),
-		new Upgrade20231203()
+		new Upgrade20231203(),
+		new Upgrade20231227()
 	};
 }

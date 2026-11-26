@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -35,17 +35,29 @@ public class ScanDeleted extends Event {
 	private static final long serialVersionUID = 1L;
 
 	private int scanId;
+	private long date;
+	private int massSpecId;
 
 	@Override
 	public boolean isAuthorized(Hashtable<String, Object> authenticationObjects) {
 		return true;
 	}
 
-	public ScanDeleted(int scanId) {
+	public ScanDeleted(int scanId, long date, int massSpecId) {
 		this.scanId = scanId;
+		this.date = date;
+		this.massSpecId = massSpecId;
 	}
 
 	public int getScanId() {
 		return scanId;
+	}
+
+	public long getDate() {
+		return date;
+	}
+
+	public int getMassSpecId() {
+		return massSpecId;
 	}
 }

@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -33,7 +33,7 @@ import java.util.Hashtable;
 import org.easotope.framework.commands.Command;
 import org.easotope.framework.dbcore.util.RawFileManager;
 import org.easotope.shared.admin.tables.RefGas;
-import org.easotope.shared.analysis.tables.CorrIntervalV1;
+import org.easotope.shared.analysis.tables.CorrIntervalV2;
 
 import com.j256.ormlite.dao.Dao;
 import com.j256.ormlite.dao.DaoManager;
@@ -47,6 +47,7 @@ public class CorrIntervalListGet extends Command {
 	private HashMap<Integer,int[]> selectedDataAnalysisList = new HashMap<Integer,int[]>();
 	private HashMap<Integer,Integer> batchDelimiterList = new HashMap<Integer,Integer>();
 	private HashMap<Integer,Integer[]> channelToMZX10List = new HashMap<Integer,Integer[]>();
+	private HashMap<Integer,Boolean> sessionsFromRunsList = new HashMap<Integer,Boolean>();
 
 	@Override
 	public boolean authenticate(ConnectionSource connectionSource, RawFileManager rawFileManager, Hashtable<String, Object> authenticationObjects) throws Exception {
@@ -55,13 +56,14 @@ public class CorrIntervalListGet extends Command {
 
 	@Override
 	public void execute(ConnectionSource connectionSource, RawFileManager rawFileManager, Hashtable<String,Object> authenticationObjects) throws Exception {
-		Dao<CorrIntervalV1,Integer> corrIntervalDao = DaoManager.createDao(connectionSource, CorrIntervalV1.class);
+		Dao<CorrIntervalV2,Integer> corrIntervalDao = DaoManager.createDao(connectionSource, CorrIntervalV2.class);
 
-		for (CorrIntervalV1 corrInterval : corrIntervalDao.queryForEq(RefGas.MASSSPECID_FIELD_NAME, massSpecId)) {
+		for (CorrIntervalV2 corrInterval : corrIntervalDao.queryForEq(RefGas.MASSSPECID_FIELD_NAME, massSpecId)) {
 			validFromList.put(corrInterval.getId(), corrInterval.getValidFrom());
 			selectedDataAnalysisList.put(corrInterval.getId(), corrInterval.getDataAnalysis());
 			batchDelimiterList.put(corrInterval.getId(), corrInterval.getBatchDelimiter());
 			channelToMZX10List.put(corrInterval.getId(), corrInterval.getChannelToMzX10());
+			sessionsFromRunsList.put(corrInterval.getId(), corrInterval.isSessionsFromRuns());
 		}
 	}
 
@@ -87,5 +89,9 @@ public class CorrIntervalListGet extends Command {
 
 	public HashMap<Integer,Integer[]> getChannelToMZX10List() {
 		return channelToMZX10List;
+	}
+
+	public HashMap<Integer,Boolean> getSessionsFromRunsList() {
+		return sessionsFromRunsList;
 	}
 }

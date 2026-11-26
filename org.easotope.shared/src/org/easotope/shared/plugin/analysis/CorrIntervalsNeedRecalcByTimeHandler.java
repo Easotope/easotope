@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -39,7 +39,7 @@ import org.easotope.shared.admin.events.CorrIntervalsNeedRecalcByTime;
 import org.easotope.shared.admin.events.CorrIntervalsNeedRecalcByTime.FromToRange;
 import org.easotope.shared.analysis.events.CorrIntervalCompUpdated;
 import org.easotope.shared.analysis.server.LoadOrCalculateCorrInterval;
-import org.easotope.shared.analysis.tables.CorrIntervalV1;
+import org.easotope.shared.analysis.tables.CorrIntervalV2;
 
 import com.j256.ormlite.dao.Dao;
 import com.j256.ormlite.dao.DaoManager;
@@ -51,7 +51,7 @@ public class CorrIntervalsNeedRecalcByTimeHandler {
 		ArrayList<Event> returnEvents = new ArrayList<Event>();
 
 		try {
-			Dao<CorrIntervalV1,Integer> corrIntervalDao = DaoManager.createDao(connectionSource, CorrIntervalV1.class);
+			Dao<CorrIntervalV2,Integer> corrIntervalDao = DaoManager.createDao(connectionSource, CorrIntervalV2.class);
 			CorrIntervalCompUpdated corrIntervalCompUpdated = new CorrIntervalCompUpdated();
 
 			for (FromToRange fromToRange : corrIntervalsNeedRecalcByTime.getFromToRanges()) {
@@ -63,18 +63,14 @@ public class CorrIntervalsNeedRecalcByTimeHandler {
 					to++;
 				}
 
-				List<CorrIntervalV1> corrIntervals = corrIntervalDao.queryForEq(CorrIntervalV1.MASSSPECID_FIELD_NAME, massSpecId);
+				List<CorrIntervalV2> corrIntervals = corrIntervalDao.queryForEq(CorrIntervalV2.MASSSPECID_FIELD_NAME, massSpecId);
 
-				for (CorrIntervalV1 corrInterval : corrIntervals) {
+				for (CorrIntervalV2 corrInterval : corrIntervals) {
 					if (alreadyDidId.contains(corrInterval.getId())) {
 						continue;
 					}
 
-					boolean inRange = (from <= corrInterval.getValidFrom() && to > corrInterval.getValidFrom());
-					inRange = inRange || (from < corrInterval.getValidUntil() && to >= corrInterval.getValidUntil());
-					inRange = inRange || (from >= corrInterval.getValidFrom() && to <= corrInterval.getValidUntil());
-
-					if (inRange) {
+					if (from <= corrInterval.getValidUntil() && to > corrInterval.getValidFrom()) {
 						for (int dataAnalysisId : corrInterval.getDataAnalysis()) {
 							if (LoadOrCalculateCorrInterval.removeCorrIntervalCalculations(corrInterval.getId(), dataAnalysisId, connectionSource)) {
 								corrIntervalCompUpdated.add(corrInterval.getId(), dataAnalysisId);

@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -43,7 +43,7 @@ import org.easotope.shared.core.scratchpad.ReplicatePad;
 import org.easotope.shared.core.scratchpad.ScratchPad;
 import org.easotope.shared.rawdata.Acquisition;
 import org.easotope.shared.rawdata.RawDataHelper;
-import org.easotope.shared.rawdata.tables.ReplicateV1;
+import org.easotope.shared.rawdata.tables.ReplicateV2;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.layout.FillLayout;
@@ -90,7 +90,7 @@ public class ResultsComposite extends EasotopeComposite implements CorrIntervalL
 		}
 	}
 
-	public void newReplicate(ReplicateV1 replicate, ArrayList<Acquisition> acquisitions) {
+	public void newReplicate(ReplicateV2 replicate, ArrayList<Acquisition> acquisitions) {
 		disable();
 
 		if (replicate == null || replicate.getChannelToMzX10() == null || acquisitions == null || acquisitions.size() == 0) {
@@ -100,7 +100,7 @@ public class ResultsComposite extends EasotopeComposite implements CorrIntervalL
 
 		replicateScratchPad = new ScratchPad<ReplicatePad>();
 		RawDataHelper.addReplicateToScratchPad(replicateScratchPad, replicate, acquisitions);
-		replicateScratchPad.getChild(0).setVolatileData(AnalysisConstants.VOLATILE_DATA_REPLICATE, new ReplicateV1(replicate));
+		replicateScratchPad.getChild(0).setVolatileData(AnalysisConstants.VOLATILE_DATA_REPLICATE, new ReplicateV2(replicate));
 
 		corrIntervalLoader.newValues(replicate.getMassSpecId(), replicate.getDate());
 

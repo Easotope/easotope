@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -33,7 +33,7 @@ import java.util.HashMap;
 import org.easotope.framework.core.logging.Log;
 import org.easotope.framework.core.logging.Log.Level;
 import org.easotope.framework.dbcore.util.RawFileManager;
-import org.easotope.shared.analysis.tables.CorrIntervalV1;
+import org.easotope.shared.analysis.tables.old.CorrIntervalV1;
 import org.easotope.shared.analysis.tables.RepAnalysisChoice;
 import org.easotope.shared.analysis.tables.RepStepParams;
 import org.easotope.shared.core.tables.TableLayout;

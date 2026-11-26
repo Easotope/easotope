@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -31,19 +31,20 @@ import java.sql.SQLException;
 
 import org.easotope.framework.dbcore.tables.RawFile;
 import org.easotope.framework.dbcore.util.RawFileManager;
+import org.easotope.shared.rawdata.InitialRepPadStore;
 import org.easotope.shared.rawdata.tables.AcquisitionInputV0;
 import org.easotope.shared.rawdata.tables.AcquisitionParsedV2;
-import org.easotope.shared.rawdata.tables.ReplicateV1;
+import org.easotope.shared.rawdata.tables.ReplicateV2;
 
 import com.j256.ormlite.dao.Dao;
 import com.j256.ormlite.dao.DaoManager;
 import com.j256.ormlite.support.ConnectionSource;
 
 public class DeleteReplicate {
-	public static ReplicateV1 deleteReplicate(ConnectionSource connectionSource, RawFileManager rawFileManager, int replicateId) throws SQLException {
-		Dao<ReplicateV1,Integer> replicateDao = DaoManager.createDao(connectionSource, ReplicateV1.class);
+	public static ReplicateV2 deleteReplicate(ConnectionSource connectionSource, RawFileManager rawFileManager, int replicateId) throws SQLException {
+		Dao<ReplicateV2,Integer> replicateDao = DaoManager.createDao(connectionSource, ReplicateV2.class);
 
-		ReplicateV1 replicate = replicateDao.queryForId(replicateId);
+		ReplicateV2 replicate = replicateDao.queryForId(replicateId);
 
 		if (replicate == null) {
 			return null;
@@ -52,9 +53,10 @@ public class DeleteReplicate {
 		return deleteReplicate(connectionSource, rawFileManager, replicate);
 	}
 
-	public static ReplicateV1 deleteReplicate(ConnectionSource connectionSource, RawFileManager rawFileManager, ReplicateV1 replicate) throws SQLException {
-		Dao<ReplicateV1,Integer> replicateDao = DaoManager.createDao(connectionSource, ReplicateV1.class);
+	public static ReplicateV2 deleteReplicate(ConnectionSource connectionSource, RawFileManager rawFileManager, ReplicateV2 replicate) throws SQLException {
+		Dao<ReplicateV2,Integer> replicateDao = DaoManager.createDao(connectionSource, ReplicateV2.class);
 		replicateDao.deleteById(replicate.getId());
+		InitialRepPadStore.remove(connectionSource, replicate.getId());
 
 		Dao<AcquisitionInputV0,Integer> acquisitionInputDao = DaoManager.createDao(connectionSource, AcquisitionInputV0.class);
 		Dao<AcquisitionParsedV2,Integer> acquisitionParsedDao = DaoManager.createDao(connectionSource, AcquisitionParsedV2.class);

@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -37,9 +37,10 @@ import org.easotope.shared.Messages;
 import org.easotope.shared.admin.events.CorrIntervalsNeedRecalcByTime;
 import org.easotope.shared.core.AuthenticationKeys;
 import org.easotope.shared.core.tables.Permissions;
+import org.easotope.shared.rawdata.InitialRepPadStore;
 import org.easotope.shared.rawdata.events.ReplicateUpdated;
 import org.easotope.shared.rawdata.tables.AcquisitionInputV0;
-import org.easotope.shared.rawdata.tables.ReplicateV1;
+import org.easotope.shared.rawdata.tables.ReplicateV2;
 import org.easotope.shared.rawdata.tables.Sample;
 
 import com.j256.ormlite.dao.Dao;
@@ -54,7 +55,7 @@ public class DisabledStatusUpdate extends Command {
 	private int replicateId;
 	private boolean disable;
 
-	private transient ReplicateV1 replicate;
+	private transient ReplicateV2 replicate;
 	private transient Sample sample;
 
 	public DisabledStatusUpdate(int replicateId, boolean disable) {
@@ -64,7 +65,7 @@ public class DisabledStatusUpdate extends Command {
 
 	@Override
 	public boolean authenticate(ConnectionSource connectionSource, RawFileManager rawFileManager, Hashtable<String, Object> authenticationObjects) throws Exception {
-		Dao<ReplicateV1,Integer> replicateDao = DaoManager.createDao(connectionSource, ReplicateV1.class);
+		Dao<ReplicateV2,Integer> replicateDao = DaoManager.createDao(connectionSource, ReplicateV2.class);
 		replicate = replicateDao.queryForId(replicateId);
 
 		if (replicate == null) {
@@ -118,9 +119,10 @@ public class DisabledStatusUpdate extends Command {
 			}
 		}
 
-		Dao<ReplicateV1,Integer> replicateDao = DaoManager.createDao(connectionSource, ReplicateV1.class);
+		Dao<ReplicateV2,Integer> replicateDao = DaoManager.createDao(connectionSource, ReplicateV2.class);
 		replicate.setDisabled(disable);
 		replicateDao.update(replicate);
+		InitialRepPadStore.remove(connectionSource, replicate.getId());
 
 		if (replicate.getStandardId() != DatabaseConstants.EMPTY_DB_ID) {
 			CorrIntervalsNeedRecalcByTime corrIntervalsNeedRecalc = new CorrIntervalsNeedRecalcByTime();
@@ -142,9 +144,9 @@ public class DisabledStatusUpdate extends Command {
 			Sample oldSample = sampleDao.queryForId(oldSampleId);
 			oldProjectId = oldSample.getProjectId();
 
-			QueryBuilder<ReplicateV1,Integer> queryBuilder = replicateDao.queryBuilder();
-			Where<ReplicateV1,Integer> where = queryBuilder.where();
-			where = where.eq(ReplicateV1.SAMPLEID_FIELD_NAME, oldSampleId);
+			QueryBuilder<ReplicateV2,Integer> queryBuilder = replicateDao.queryBuilder();
+			Where<ReplicateV2,Integer> where = queryBuilder.where();
+			where = where.eq(ReplicateV2.SAMPLEID_FIELD_NAME, oldSampleId);
 
 			oldSampleHasChildren = replicateDao.queryForFirst(queryBuilder.prepare()) != null;
 		}
@@ -155,7 +157,7 @@ public class DisabledStatusUpdate extends Command {
 			newProjectId = sample.getProjectId();
 		}
 
-		ReplicateUpdated replicateUpdated = new ReplicateUpdated(replicate, oldSampleId, oldSampleHasChildren, newSampleId, newSampleName, oldProjectId, newProjectId);
+		ReplicateUpdated replicateUpdated = new ReplicateUpdated(replicate, replicate.getDate(), replicate.getMassSpecId(), oldSampleId, oldSampleHasChildren, newSampleId, newSampleName, oldProjectId, newProjectId);
 		
 		addEvent(replicateUpdated);
 	}

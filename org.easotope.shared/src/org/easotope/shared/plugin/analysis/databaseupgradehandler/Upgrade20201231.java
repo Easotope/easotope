@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -131,7 +131,6 @@ public class Upgrade20201231 extends DatabaseUpgrade {
 
 			// merge PARAMETER_ALLOW_UNAVERAGED_REF_VALUES step params
 
-			@SuppressWarnings("serial")
 			Map<String,Object> queryStepParams1 = new HashMap<String, Object>() {{
 				put(RepStepParams.ANALYSIS_ID_FIELD_NAME, analysisId);
 				put(RepStepParams.POSITION_FIELD_NAME, position);
@@ -142,7 +141,6 @@ public class Upgrade20201231 extends DatabaseUpgrade {
 			for (RepStepParams stepParams1 : list) {
 				Boolean value = (Boolean) stepParams1.getParameters().get(org.easotope.shared.analysis.repstep.co2.co2calc.Calculator.PARAMETER_ALLOW_UNAVERAGED_REF_VALUES);
 
-				@SuppressWarnings("serial")
 				Map<String,Object> queryStepParams2 = new HashMap<String, Object>() {{
 					put(RepStepParams.CORR_INTERVAL_ID_FIELD_NAME, stepParams1.getCorrIntervalId());
 					put(RepStepParams.ANALYSIS_ID_FIELD_NAME, analysisId);
@@ -209,7 +207,6 @@ public class Upgrade20201231 extends DatabaseUpgrade {
 
 			// move PARAMETER_ALLOW_UNAVERAGED_REF_VALUES step param from next step to this one
 
-			@SuppressWarnings("serial")
 			Map<String,Object> queryStepParams1 = new HashMap<String, Object>() {{
 				put(RepStepParams.ANALYSIS_ID_FIELD_NAME, analysisId);
 				put(RepStepParams.POSITION_FIELD_NAME, position+1);

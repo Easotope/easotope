@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -49,7 +49,7 @@ public class Sample extends TableObjectWithIntegerId {
 
 	@DatabaseField(columnName=USER_ID_FIELD_NAME)
 	private int userId;
-	@DatabaseField(columnName=PROJECT_ID_FIELD_NAME)
+	@DatabaseField(columnName=PROJECT_ID_FIELD_NAME, index=true)
 	private int projectId;
 	@DatabaseField(columnName=NAME_FIELD_NAME)
 	private String name;

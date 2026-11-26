@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -27,6 +27,7 @@
 
 package org.easotope.shared.commands;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -42,7 +43,9 @@ import org.easotope.shared.Messages;
 import org.easotope.shared.admin.events.CorrIntervalsNeedRecalcById;
 import org.easotope.shared.admin.tables.RefGas;
 import org.easotope.shared.analysis.events.CorrIntervalsUpdated;
-import org.easotope.shared.analysis.tables.CorrIntervalV1;
+import org.easotope.shared.analysis.events.SessionsUpdated;
+import org.easotope.shared.analysis.session.SessionMaintenance;
+import org.easotope.shared.analysis.tables.CorrIntervalV2;
 import org.easotope.shared.analysis.tables.RepStepParams;
 import org.easotope.shared.core.AuthenticationKeys;
 import org.easotope.shared.core.tables.Permissions;
@@ -54,7 +57,8 @@ import com.j256.ormlite.support.ConnectionSource;
 public class CorrIntervalUpdate extends Command {
 	private static final long serialVersionUID = 1L;
 
-	private CorrIntervalV1 corrInterval = null;
+	private CorrIntervalV2 corrInterval = null;
+	private boolean confirmed = false;
 
 	@Override
 	public boolean authenticate(ConnectionSource connectionSource, RawFileManager rawFileManager, Hashtable<String, Object> authenticationObjects) throws Exception {
@@ -64,21 +68,46 @@ public class CorrIntervalUpdate extends Command {
 
 	@Override
 	public void execute(ConnectionSource connectionSource, RawFileManager rawFileManager, Hashtable<String,Object> authenticationObjects) throws Exception {
-		Dao<CorrIntervalV1,Integer> corrIntervalDao = DaoManager.createDao(connectionSource, CorrIntervalV1.class);
-		List<CorrIntervalV1> allCorrIntervalsForMassSpec = corrIntervalDao.queryForEq(RefGas.MASSSPECID_FIELD_NAME, corrInterval.getMassSpecId());
+		Dao<CorrIntervalV2,Integer> corrIntervalDao = DaoManager.createDao(connectionSource, CorrIntervalV2.class);
+		List<CorrIntervalV2> allCorrIntervalsForMassSpec = corrIntervalDao.queryForEq(RefGas.MASSSPECID_FIELD_NAME, corrInterval.getMassSpecId());
+		List<CorrIntervalV2> corrIntervalsBefore = allCorrIntervalsForMassSpec;
 
 		// check that this date doesn't already exist
 
-		for (CorrIntervalV1 thisCorrInterval : allCorrIntervalsForMassSpec) {
+		for (CorrIntervalV2 thisCorrInterval : allCorrIntervalsForMassSpec) {
 			if (thisCorrInterval.getValidFrom() == corrInterval.getValidFrom() && thisCorrInterval.getId() != corrInterval.getId()) {
 				setStatus(Command.Status.EXECUTION_ERROR, Messages.corrIntervalUpdate_corrIntervalValidFromAlreadyExists);
 				return;
 			}
 		}
 
+		if (!confirmed) {
+			List<CorrIntervalV2> corrIntervalsAfter = new ArrayList<CorrIntervalV2>();
+
+			for (CorrIntervalV2 thisCorrInterval : corrIntervalsBefore) {
+				if (thisCorrInterval.getId() != corrInterval.getId()) {
+					corrIntervalsAfter.add(new CorrIntervalV2(thisCorrInterval));
+				}
+			}
+
+			corrIntervalsAfter.add(new CorrIntervalV2(corrInterval));
+			Collections.sort(corrIntervalsAfter, corrIntervalComparator);
+
+			for (int i=0; i<corrIntervalsAfter.size(); i++) {
+				corrIntervalsAfter.get(i).setValidUntil(i + 1 < corrIntervalsAfter.size() ? corrIntervalsAfter.get(i + 1).getValidFrom() - 1 : DatabaseConstants.MAX_DATE);
+			}
+
+			int lost = SessionMaintenance.countLostManualStarts(connectionSource, corrInterval.getMassSpecId(), corrIntervalsBefore, corrIntervalsAfter);
+
+			if (lost != 0) {
+				setStatus(Command.Status.VERIFY_AND_RESEND, Messages.corrIntervalUpdate_discardsManualSessions, new Object[] { lost });
+				return;
+			}
+		}
+
 		// save corr interval
  
-		CorrIntervalV1 oldCorrInterval = null;
+		CorrIntervalV2 oldCorrInterval = null;
 
 		if (corrInterval.getId() == DatabaseConstants.EMPTY_DB_ID) {
 			corrIntervalDao.create(corrInterval);
@@ -103,12 +132,12 @@ public class CorrIntervalUpdate extends Command {
 		allCorrIntervalsForMassSpec = corrIntervalDao.queryForEq(RefGas.MASSSPECID_FIELD_NAME, corrInterval.getMassSpecId());
 		Collections.sort(allCorrIntervalsForMassSpec, corrIntervalComparator);
 
-		Iterator<CorrIntervalV1> iter = allCorrIntervalsForMassSpec.iterator();
-		CorrIntervalV1 previousCorrInterval = null;
-		CorrIntervalV1 thisCorrInterval = null;
-		CorrIntervalV1 nextCorrInterval = iter.next();
+		Iterator<CorrIntervalV2> iter = allCorrIntervalsForMassSpec.iterator();
+		CorrIntervalV2 previousCorrInterval = null;
+		CorrIntervalV2 thisCorrInterval = null;
+		CorrIntervalV2 nextCorrInterval = iter.next();
 
-		CorrIntervalV1 precedingCorrInterval = null;
+		CorrIntervalV2 precedingCorrInterval = null;
 
 		while (iter.hasNext()) {
 			previousCorrInterval = thisCorrInterval;
@@ -120,10 +149,11 @@ public class CorrIntervalUpdate extends Command {
 			}
 
 			if (thisCorrInterval.getValidUntil() != nextCorrInterval.getValidFrom() - 1) {
+				long validUntilBeforeChange = thisCorrInterval.getValidUntil();
 				thisCorrInterval.setValidUntil(nextCorrInterval.getValidFrom() - 1);
 				corrIntervalDao.update(thisCorrInterval);
 
-				corrIntervalsUpdatedEvent.addCorrInterval(thisCorrInterval);
+				addToEvent(corrIntervalsUpdatedEvent, thisCorrInterval, validUntilBeforeChange, oldCorrInterval);
 				corrIntervalsNeedRecalcById.addCorrIntervalId(thisCorrInterval.getId());
 
 				if (thisCorrInterval.getId() == corrInterval.getId()) {
@@ -142,10 +172,11 @@ public class CorrIntervalUpdate extends Command {
 		}
 
 		if (thisCorrInterval.getValidUntil() != DatabaseConstants.MAX_DATE) {
+			long validUntilBeforeChange = thisCorrInterval.getValidUntil();
 			thisCorrInterval.setValidUntil(DatabaseConstants.MAX_DATE);
 			corrIntervalDao.update(thisCorrInterval);
 
-			corrIntervalsUpdatedEvent.addCorrInterval(thisCorrInterval);
+			addToEvent(corrIntervalsUpdatedEvent, thisCorrInterval, validUntilBeforeChange, oldCorrInterval);
 			corrIntervalsNeedRecalcById.addCorrIntervalId(thisCorrInterval.getId());
 
 			if (thisCorrInterval.getId() == corrInterval.getId()) {
@@ -155,7 +186,7 @@ public class CorrIntervalUpdate extends Command {
 		}
 
 		if (!changedCorrIntervalHasBeenAdded) {
-			corrIntervalsUpdatedEvent.addCorrInterval(corrInterval);
+			addToEvent(corrIntervalsUpdatedEvent, corrInterval, corrInterval.getValidUntil(), oldCorrInterval);
 			corrIntervalsNeedRecalcById.addCorrIntervalId(corrInterval.getId());
 		}
 
@@ -217,6 +248,28 @@ public class CorrIntervalUpdate extends Command {
 				}
 			}
 		}
+
+		SessionsUpdated sessionsUpdated = SessionMaintenance.retileAll(connectionSource, corrInterval.getMassSpecId(), corrIntervalsBefore);
+
+		if (sessionsUpdated != null) {
+			addEvent(sessionsUpdated);
+		}
+	}
+
+	/**
+	 * The interval being saved takes its old range from the database row read before the save;
+	 * any other interval only had its valid-until date changed.
+	 */
+	private void addToEvent(CorrIntervalsUpdated corrIntervalsUpdatedEvent, CorrIntervalV2 changedCorrInterval, long validUntilBeforeChange, CorrIntervalV2 oldCorrInterval) {
+		if (changedCorrInterval.getId() != corrInterval.getId()) {
+			corrIntervalsUpdatedEvent.addCorrInterval(changedCorrInterval, changedCorrInterval.getValidFrom(), validUntilBeforeChange);
+
+		} else if (oldCorrInterval != null) {
+			corrIntervalsUpdatedEvent.addCorrInterval(changedCorrInterval, oldCorrInterval.getValidFrom(), oldCorrInterval.getValidUntil());
+
+		} else {
+			corrIntervalsUpdatedEvent.addCorrInterval(changedCorrInterval, DatabaseConstants.EMPTY_DATE, DatabaseConstants.EMPTY_DATE);
+		}
 	}
 
 	private boolean arrayContainsInteger(int[] dataAnalysis, Integer integer) {
@@ -233,16 +286,20 @@ public class CorrIntervalUpdate extends Command {
 		return false;
 	}
 
-	public void setCorrInterval(CorrIntervalV1 corrInterval) {
+	public void setCorrInterval(CorrIntervalV2 corrInterval) {
 		this.corrInterval = corrInterval;
 	}
 
-	public CorrIntervalV1 getCorrInterval() {
+	public CorrIntervalV2 getCorrInterval() {
 		return corrInterval;
 	}
 
-	public static Comparator<CorrIntervalV1> corrIntervalComparator = new Comparator<CorrIntervalV1>() {
-		public int compare(CorrIntervalV1 corrInterval1, CorrIntervalV1 corrInterval2) {
+	public void setConfirmed(boolean confirmed) {
+		this.confirmed = confirmed;
+	}
+
+	public static Comparator<CorrIntervalV2> corrIntervalComparator = new Comparator<CorrIntervalV2>() {
+		public int compare(CorrIntervalV2 corrInterval1, CorrIntervalV2 corrInterval2) {
 			Long startDate1 = corrInterval1.getValidFrom();
 			Long startDate2 = corrInterval2.getValidFrom();
 

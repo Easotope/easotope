@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -308,7 +308,7 @@ public abstract class SelectComposite extends ChainedComposite implements LoginI
 			indexToId.put(list.getItemCount(), formatAndSort.id);
 			idToIndex.put(formatAndSort.id, list.getItemCount());
 
-			if (selectedId == formatAndSort.id) {
+			if (formatAndSort.id.equals(selectedId)) {
 				newSelectedIndex = list.getItemCount();
 			}
 

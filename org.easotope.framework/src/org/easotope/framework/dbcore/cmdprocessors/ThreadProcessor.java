@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -47,6 +47,9 @@ public abstract class ThreadProcessor extends Processor implements Runnable {
 	abstract protected void closeConnection();
 	abstract protected Command executeCommand(Command command, Hashtable<String,Object> authenticationObjects);
 	abstract protected void handleEvents(ArrayList<Event> events, Command command);
+
+	/** Called once a reply has been passed to its listener, even if the listener threw. */
+	protected void replyDelivered() { }
 
 	public ThreadProcessor() { }
 
@@ -132,8 +135,13 @@ public abstract class ThreadProcessor extends Processor implements Runnable {
 
 			ArrayList<Event> events = command.getAndRemoveEvents();
 
-			if (listener != null) {
-				listener.commandExecuted(reply);
+			try {
+				if (listener != null) {
+					listener.commandExecuted(reply);
+				}
+
+			} finally {
+				replyDelivered();
 			}
 
 			handleEvents(events, command);

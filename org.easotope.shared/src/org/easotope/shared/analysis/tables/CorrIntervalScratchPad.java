@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -48,7 +48,6 @@ public class CorrIntervalScratchPad extends TableObjectWithIntegerId {
 	public static final String COLUMN_ORDERING_FIELD_NAME = "COLUMNORDERING";
 	public static final String FORMAT_LOOKUP_FIELD_NAME = "FORMATLOOKUP";
 
-	// TODO there should be a dual index here
 	@DatabaseField(columnName=CORR_INTERVAL_ID_FIELD_NAME)
 	public int corrIntervalId;
 	@DatabaseField(columnName=DATA_ANALYSIS_ID_FIELD_NAME)

@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -117,8 +117,17 @@ public class FolderProcessor extends ThreadProcessor {
 //ADD_FOR_BATCH_IMPORT
 //			batchStorageManager.removeAllCommands();
 			ArrayList<Event> events = new ArrayList<Event>();
-			events.add(new CoreStartup(isServerMode, version.getLastServerVersion(), reparseAcquisitions));
-			Activator.distributeEventToPlugins(events, rawFileManager, connectionSource);
+			events.add(new CoreStartup(isServerMode, version.getLastServerVersion(), reparseAcquisitions, message -> {
+				setUpgradeMessage(message);
+				notifyStatusChanged();
+			}));
+
+			try {
+				Activator.distributeEventToPlugins(events, rawFileManager, connectionSource);
+			} finally {
+				// run() notifies after setConnected(true); notifying here would briefly show neither upgrading nor connected.
+				setUpgradeMessage(null);
+			}
 		}
 
 		return true;

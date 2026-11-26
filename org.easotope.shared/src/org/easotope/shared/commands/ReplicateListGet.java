@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -39,7 +39,7 @@ import org.easotope.shared.core.AuthenticationKeys;
 import org.easotope.shared.core.tables.Permissions;
 import org.easotope.shared.rawdata.cache.input.replicatelist.ReplicateList;
 import org.easotope.shared.rawdata.cache.input.replicatelist.ReplicateListItem;
-import org.easotope.shared.rawdata.tables.ReplicateV1;
+import org.easotope.shared.rawdata.tables.ReplicateV2;
 import org.easotope.shared.rawdata.tables.Sample;
 
 import com.j256.ormlite.dao.Dao;
@@ -81,16 +81,16 @@ public class ReplicateListGet extends Command {
 
 	@Override
 	public void execute(ConnectionSource connectionSource, RawFileManager rawFileManager, Hashtable<String,Object> authenticationObjects) throws Exception {
-		Dao<ReplicateV1,Integer> replicateDao = DaoManager.createDao(connectionSource, ReplicateV1.class);
-		QueryBuilder<ReplicateV1,Integer> queryBuilder = replicateDao.queryBuilder();
+		Dao<ReplicateV2,Integer> replicateDao = DaoManager.createDao(connectionSource, ReplicateV2.class);
+		QueryBuilder<ReplicateV2,Integer> queryBuilder = replicateDao.queryBuilder();
 
-		Where<ReplicateV1,Integer> where = queryBuilder.where();
+		Where<ReplicateV2,Integer> where = queryBuilder.where();
 		boolean needsAnd = false;
 
 		if (getSamples) {
-			where = where.ne(ReplicateV1.SAMPLEID_FIELD_NAME, DatabaseConstants.EMPTY_DB_ID);
+			where = where.ne(ReplicateV2.SAMPLEID_FIELD_NAME, DatabaseConstants.EMPTY_DB_ID);
 		} else {
-			where = where.eq(ReplicateV1.SAMPLEID_FIELD_NAME, DatabaseConstants.EMPTY_DB_ID);
+			where = where.eq(ReplicateV2.SAMPLEID_FIELD_NAME, DatabaseConstants.EMPTY_DB_ID);
 		}
 
 		needsAnd = true;
@@ -100,7 +100,7 @@ public class ReplicateListGet extends Command {
 				where = where.and();
 			}
 
-			where = where.eq(ReplicateV1.SAMPLEID_FIELD_NAME, sampleId);
+			where = where.eq(ReplicateV2.SAMPLEID_FIELD_NAME, sampleId);
 			needsAnd = true;
 		}
 
@@ -109,7 +109,7 @@ public class ReplicateListGet extends Command {
 				where = where.and();
 			}
 
-			where = where.eq(ReplicateV1.MASSSPECID_FIELD_NAME, massSpecId);
+			where = where.eq(ReplicateV2.MASSSPECID_FIELD_NAME, massSpecId);
 			needsAnd = true;
 		}
 
@@ -118,19 +118,19 @@ public class ReplicateListGet extends Command {
 				where = where.and();
 			}
 
-			where = where.eq(ReplicateV1.USERID_FIELD_NAME, userId);
+			where = where.eq(ReplicateV2.USERID_FIELD_NAME, userId);
 			needsAnd = true;
 		}
 
 		replicateList = new ReplicateList(getSamples, sampleId, massSpecId, userId);
 
-		PreparedQuery<ReplicateV1> preparedQuery = queryBuilder.prepare();
-		List<ReplicateV1> results = replicateDao.query(preparedQuery);
+		PreparedQuery<ReplicateV2> preparedQuery = queryBuilder.prepare();
+		List<ReplicateV2> results = replicateDao.query(preparedQuery);
 
 		HashMap<Integer,String> sampleIdToSampleName = new HashMap<Integer,String>();
 		Dao<Sample,Integer> sampleDao = DaoManager.createDao(connectionSource, Sample.class);
 
-		for (ReplicateV1 replicate : results) {
+		for (ReplicateV2 replicate : results) {
 			String sampleName = null;
 
 			if (replicate.getSampleId() != DatabaseConstants.EMPTY_DATE) {

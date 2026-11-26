@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -36,11 +36,11 @@ import com.j256.ormlite.field.DataType;
 import com.j256.ormlite.field.DatabaseField;
 import com.j256.ormlite.table.DatabaseTable;
 
-@DatabaseTable(tableName=CorrIntervalV1.TABLE_NAME)
-public class CorrIntervalV1 extends TableObjectWithIntegerId {
+@DatabaseTable(tableName=CorrIntervalV2.TABLE_NAME)
+public class CorrIntervalV2 extends TableObjectWithIntegerId {
 	private static final long serialVersionUID = 1L;
 
-	public static final String TABLE_NAME = "CORRINTERVAL_V1";
+	public static final String TABLE_NAME = "CORRINTERVAL_V2";
 	public static final String MASSSPECID_FIELD_NAME = "MASSSPECID";
 	public static final String DESCRIPTION_FIELD_NAME = "DESCRIPTION";
 	public static final String VALIDFROM_FIELD_NAME = "VALIDFROM";
@@ -48,6 +48,7 @@ public class CorrIntervalV1 extends TableObjectWithIntegerId {
 	public static final String DATA_ANALYSIS_FIELD_NAME = "DATAANALYSIS";
 	public static final String BATCH_DELIMITER_FIELD_NAME = "BATCHDELIMITER";
 	public static final String CHANNEL_TO_MZX10_FIELD_NAME = "CHANNELTOMZX10";
+	public static final String SESSIONS_FROM_RUNS_FIELD_NAME = "SESSIONSFROMRUNS";
 
 	@DatabaseField(columnName=MASSSPECID_FIELD_NAME, canBeNull=false)
 	private int massSpecId;
@@ -63,10 +64,12 @@ public class CorrIntervalV1 extends TableObjectWithIntegerId {
 	private int batchDelimiter;
 	@DatabaseField(columnName=CHANNEL_TO_MZX10_FIELD_NAME, dataType=DataType.SERIALIZABLE)
 	public Integer[] channelToMzX10;
+	@DatabaseField(columnName=SESSIONS_FROM_RUNS_FIELD_NAME, canBeNull=false)
+	private boolean sessionsFromRuns;
 
-	public CorrIntervalV1() { }
+	public CorrIntervalV2() { }
 
-	public CorrIntervalV1(CorrIntervalV1 corrInterval) {
+	public CorrIntervalV2(CorrIntervalV2 corrInterval) {
 		super(corrInterval);
 
 		this.massSpecId = corrInterval.massSpecId;
@@ -75,6 +78,7 @@ public class CorrIntervalV1 extends TableObjectWithIntegerId {
 		this.validUntil = corrInterval.validUntil;
 		this.dataAnalysis = Arrays.copyOf(corrInterval.dataAnalysis, corrInterval.dataAnalysis.length);
 		this.batchDelimiter = corrInterval.batchDelimiter;
+		this.sessionsFromRuns = corrInterval.sessionsFromRuns;
 
 		if (corrInterval.channelToMzX10 != null) {
 			this.channelToMzX10 = new Integer[corrInterval.channelToMzX10.length];
@@ -118,7 +122,7 @@ public class CorrIntervalV1 extends TableObjectWithIntegerId {
 	}
 
 	public boolean validForTime(long date) {
-		return date >= validFrom && date < validUntil;
+		return date >= validFrom && date <= validUntil;
 	}
 
 	public int[] getDataAnalysis() {
@@ -143,5 +147,13 @@ public class CorrIntervalV1 extends TableObjectWithIntegerId {
 
 	public void setChannelToMzX10(Integer[] channelToMzX10) {
 		this.channelToMzX10 = channelToMzX10;
+	}
+
+	public boolean isSessionsFromRuns() {
+		return sessionsFromRuns;
+	}
+
+	public void setSessionsFromRuns(boolean sessionsFromRuns) {
+		this.sessionsFromRuns = sessionsFromRuns;
 	}
 }

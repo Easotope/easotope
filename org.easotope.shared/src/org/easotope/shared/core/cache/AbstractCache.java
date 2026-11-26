@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -274,7 +274,14 @@ public abstract class AbstractCache implements CommandListener, EventListener {
 			callDelete(display, command, cachePlugin, commandListener);
 			
 		} else if (currentReloadCacheKey != null || commandIdsToReloadedCacheKey.containsKey(command.getClientUniqueId())) {
-			CacheKey cacheKey = currentReloadCacheKey != null ? currentReloadCacheKey : commandIdsToReloadedCacheKey.get(command.getClientUniqueId());
+			CacheKey cacheKey;
+
+			if (currentReloadCacheKey != null) {
+				cacheKey = currentReloadCacheKey;
+				currentReloadCacheKey = null;
+			} else {
+				cacheKey = commandIdsToReloadedCacheKey.remove(command.getClientUniqueId());
+			}
 
 			if (command.getStatus() == Status.OK) {
 				CachePlugin cachePlugin = cacheKey.getCachePlugin();
@@ -421,7 +428,7 @@ public abstract class AbstractCache implements CommandListener, EventListener {
 							int commandId = cachePlugin.getData(this, realCacheKey.getCallParameters());
 
 							if (currentReloadCacheKey != null) {
-								commandIdsToReloadedCacheKey.put(commandId, cacheKey);
+								commandIdsToReloadedCacheKey.put(commandId, realCacheKey);
 								currentReloadCacheKey = null;
 							}
 
@@ -446,9 +453,10 @@ public abstract class AbstractCache implements CommandListener, EventListener {
 
 			if (cacheKeys != null) {
 				for (CacheKey cacheKey : cacheKeys) {
+					Object object = cache.get(cacheKey);
+					cache.remove(cacheKey);
+
 					for (CacheListener listener : broadcastListener) {
-						Object object = cache.get(cacheKey);
-						cache.remove(cacheKey);
 						callbackDeleted(command, cachePlugin, listener, cacheKey, object);
 					}
 				}

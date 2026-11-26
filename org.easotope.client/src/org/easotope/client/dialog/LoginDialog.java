@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -92,6 +92,8 @@ public class LoginDialog extends Dialog implements ProcessorListener, CommandLis
 	private Text passwordText;
 	private Button okButton;
 	private Link newDatabaseLink1;
+	private Composite waitingComposite;
+	private Label waitingLabel;
 	private Link newDatabaseLink2;
 
 	public enum Status { CANCEL, OK, NEW_DB };
@@ -118,6 +120,12 @@ public class LoginDialog extends Dialog implements ProcessorListener, CommandLis
 		layout.marginWidth = 5;
 		shell.setLayout(layout);
 		shell.setText(getText());
+		shell.addListener(SWT.Close, new LoggingAdaptor() {
+			public void loggingHandleEvent(Event event) {
+				// Quitting mid-upgrade would leave the database partly upgraded.
+				event.doit = ProcessorManager.getInstance().getProcessor().getUpgradeMessage() == null;
+			}
+		});
 
 		InputStream inputStream = AboutHandler.class.getClassLoader().getResourceAsStream("images/logo.png");
 		final Image logo = new Image(display, inputStream);
@@ -301,11 +309,11 @@ public class LoginDialog extends Dialog implements ProcessorListener, CommandLis
 			}
 		});
 
-        Composite waitingComposite = new Composite(stackComposite, SWT.NONE);
+        waitingComposite = new Composite(stackComposite, SWT.NONE);
 		waitingComposite.setLayout(new GridLayout());
 		waitingComposite.setSize(loginComposite.computeSize(SWT.DEFAULT, SWT.DEFAULT));
 
-		Label waitingLabel = new Label(waitingComposite, SWT.NONE);
+		waitingLabel = new Label(waitingComposite, SWT.NONE);
 		waitingLabel.setLayoutData(new GridData(SWT.CENTER, SWT.BOTTOM, true, true));
 		waitingLabel.setText(Messages.dialog_login_waiting);
 
@@ -322,19 +330,14 @@ public class LoginDialog extends Dialog implements ProcessorListener, CommandLis
 	    stackLayout.topControl = waitingComposite;
 		Processor processor = ProcessorManager.getInstance().getProcessor();
 	    processor.addListener(this);
-
-		if (processor.isConnected()) {
-		    stackLayout.topControl = loginComposite;
-		}
-
 		stackComposite.layout();
 
 		inputComposite.setTabList(new Control[] { userText, passwordText, okButton });
 		restComposite.setTabList(new Control[] { inputComposite });
 
-		if (stackLayout.topControl == loginComposite) {
-			(getUser().isEmpty() ? userText : passwordText).setFocus();
-		} else {
+		showProcessorState(processor);
+
+		if (stackLayout.topControl == waitingComposite) {
 			waitingComposite.forceFocus();
 		}
 
@@ -455,6 +458,24 @@ public class LoginDialog extends Dialog implements ProcessorListener, CommandLis
 		});
 	}
 
+	private void showProcessorState(Processor processor) {
+		if (stackLayout.topControl == loginComposite) {
+			return;
+		}
+
+		if (processor.isConnected()) {
+			stackLayout.topControl = loginComposite;
+			stackComposite.layout();
+			(getUser().isEmpty() ? userText : passwordText).setFocus();
+			return;
+		}
+
+		String upgradeMessage = processor.getUpgradeMessage();
+		waitingLabel.setText(upgradeMessage != null ? upgradeMessage : Messages.dialog_login_waiting);
+		newDatabaseLink2.setVisible(upgradeMessage == null);
+		waitingComposite.layout(true);
+	}
+
 	private String getUser() {
 		return userText.getText().trim();
 	}
@@ -472,9 +493,7 @@ public class LoginDialog extends Dialog implements ProcessorListener, CommandLis
 		    				return;
 		    			}
 	
-		    			stackLayout.topControl = loginComposite;
-		    			stackComposite.layout();
-		    			(getUser().isEmpty() ? userText : passwordText).setFocus();
+		    			showProcessorState(processor);
 
 				} catch (Exception e) {
 					Log.getInstance().log(Level.INFO, this, "unexpected exception", e);

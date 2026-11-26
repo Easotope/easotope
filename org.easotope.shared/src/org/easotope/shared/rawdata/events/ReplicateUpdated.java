@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -34,12 +34,14 @@ import org.easotope.framework.dbcore.cmdprocessors.Event;
 import org.easotope.framework.dbcore.tables.User;
 import org.easotope.shared.core.AuthenticationKeys;
 import org.easotope.shared.core.tables.Permissions;
-import org.easotope.shared.rawdata.tables.ReplicateV1;
+import org.easotope.shared.rawdata.tables.ReplicateV2;
 
 public class ReplicateUpdated extends Event {
 	private static final long serialVersionUID = 1L;
 
-	private ReplicateV1 replicate;
+	private ReplicateV2 replicate;
+	private long oldDate;
+	private int oldMassSpecId;
 	private int oldSampleId;
 	private boolean oldSampleHasChildren;
 	private int newSampleId;
@@ -54,8 +56,11 @@ public class ReplicateUpdated extends Event {
 		return replicate.getStandardId() != DatabaseConstants.EMPTY_DB_ID || user.id == replicate.getUserId() || permissions.isCanEditAllReplicates();
 	}
 
-	public ReplicateUpdated(ReplicateV1 replicate, int oldSampleId, boolean oldSampleHasChildren, int newSampleId, String newSampleName, int oldProjectId, int newProjectId) {
+	/** For a new replicate, oldDate is EMPTY_DATE and oldMassSpecId is EMPTY_DB_ID. */
+	public ReplicateUpdated(ReplicateV2 replicate, long oldDate, int oldMassSpecId, int oldSampleId, boolean oldSampleHasChildren, int newSampleId, String newSampleName, int oldProjectId, int newProjectId) {
 		this.replicate = replicate;
+		this.oldDate = oldDate;
+		this.oldMassSpecId = oldMassSpecId;
 		this.oldSampleId = oldSampleId;
 		this.oldSampleHasChildren = oldSampleHasChildren;
 		this.newSampleId = newSampleId;
@@ -64,8 +69,16 @@ public class ReplicateUpdated extends Event {
 		this.newProjectId = newProjectId;
 	}
 
-	public ReplicateV1 getReplicate() {
+	public ReplicateV2 getReplicate() {
 		return replicate;
+	}
+
+	public long getOldDate() {
+		return oldDate;
+	}
+
+	public int getOldMassSpecId() {
+		return oldMassSpecId;
 	}
 	
 	public int getOldSampleId() {

@@ -21,6 +21,15 @@
 		<module>client</module>
 	</modules>
 
+	<repositories>
+		<!-- p2 target platform, inherited by every module -->
+		<repository>
+			<id>eclipse</id>
+			<url>https://download.eclipse.org/eclipse/updates/4.28</url>
+			<layout>p2</layout>
+		</repository>
+	</repositories>
+
 	<build>
 		<plugins>
 			<plugin>

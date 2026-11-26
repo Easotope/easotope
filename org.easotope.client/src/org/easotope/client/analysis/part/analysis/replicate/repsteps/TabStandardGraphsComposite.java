@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -644,6 +644,7 @@ public class TabStandardGraphsComposite extends EasotopeComposite implements Sci
 			TreeSet<NameAndId> namesAndIds = new TreeSet<NameAndId>();
 			HashSet<String> seenRunNames = new HashSet<String>();
 			ArrayList<String> runNames = new ArrayList<String>();
+			boolean hasEmptyRun = false;
 
 			for (ReplicatePad replicatePad : corrIntervalScratchPad.getChildren()) {
 				if (standardList != null) {
@@ -657,21 +658,24 @@ public class TabStandardGraphsComposite extends EasotopeComposite implements Sci
 
 				String run = (String) replicatePad.getValue(InputParameter.Run.toString());
 
-				if (run != null && !seenRunNames.contains(run)) {
+				if ("".equals(run)) {
+					hasEmptyRun = true;
+
+				} else if (run != null && !seenRunNames.contains(run)) {
 					seenRunNames.add(run);
 					runNames.add(run);
 				}
 			}
 
 			int standardIndex = standard.getSelectionIndex();
-			String previousStandard = (standard.isEnabled() && standardIndex != -1) ? standard.getItem(standardIndex) : null;
+			String previousStandard = (standard.isEnabled() && standardIndex > 0) ? standard.getItem(standardIndex) : null;
 
 			indexToSourceId.clear();
 			standard.removeAll();
 
 			if (!namesAndIds.isEmpty()) {
-				int newSelectionIndex = -1;
-				standard.add("");
+				int newSelectionIndex = 0;
+				standard.add(Messages.tabOffsetsComposite_all);
 
 				for (NameAndId nameAndId : namesAndIds) {
 					if (nameAndId.getName().equals(previousStandard)) {
@@ -682,22 +686,24 @@ public class TabStandardGraphsComposite extends EasotopeComposite implements Sci
 					standard.add(nameAndId.getName());
 				}
 				
-				if (newSelectionIndex != -1) {
-					standard.select(newSelectionIndex);
-				}
+				standard.select(newSelectionIndex);
 			}
 
 			standard.setEnabled(!namesAndIds.isEmpty());
 
 			int runIndex = run.getSelectionIndex();
-			String previousRun = (run.isEnabled() && runIndex != -1) ? run.getItem(runIndex) : null;
+			String previousRun = run.isEnabled() ? indexToRun.get(runIndex) : null;
 
 			indexToRun.clear();
 			run.removeAll();
 
+			if (hasEmptyRun) {
+				runNames.add("");
+			}
+
 			if (!runNames.isEmpty()) {
-				int newSelectionIndex = -1;
-				run.add("");
+				int newSelectionIndex = 0;
+				run.add(Messages.tabOffsetsComposite_all);
 
 				for (String name : runNames) {
 					if (name.equals(previousRun)) {
@@ -705,12 +711,10 @@ public class TabStandardGraphsComposite extends EasotopeComposite implements Sci
 					}
 
 					indexToRun.put(run.getItemCount(), name);
-					run.add(name);
+					run.add(name.isEmpty() ? Messages.tabOffsetsComposite_noRun : name);
 				}
 
-				if (newSelectionIndex != -1) {
-					run.select(newSelectionIndex);
-				}
+				run.select(newSelectionIndex);
 			}
 
 			run.setEnabled(!runNames.isEmpty());

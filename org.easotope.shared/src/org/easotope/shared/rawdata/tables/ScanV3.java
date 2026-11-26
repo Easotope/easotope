@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -27,11 +27,16 @@
 
 package org.easotope.shared.rawdata.tables;
 
+import java.sql.SQLException;
+
 import org.easotope.framework.dbcore.DatabaseConstants;
 import org.easotope.framework.dbcore.tables.TableObjectWithIntegerId;
 
+import com.j256.ormlite.dao.Dao;
+import com.j256.ormlite.dao.DaoManager;
 import com.j256.ormlite.field.DataType;
 import com.j256.ormlite.field.DatabaseField;
+import com.j256.ormlite.support.ConnectionSource;
 import com.j256.ormlite.table.DatabaseTable;
 
 @DatabaseTable(tableName=ScanV3.TABLE_NAME)
@@ -102,6 +107,16 @@ public class ScanV3 extends TableObjectWithIntegerId {
 	public Double[] factor2;
 
 	public ScanV3() { }
+
+	/**
+	 * Creates the indexes of this table, if they don't already exist.
+	 */
+	public static void createIndexes(ConnectionSource connectionSource) throws SQLException {
+		Dao<ScanV3,Integer> dao = DaoManager.createDao(connectionSource, ScanV3.class);
+		dao.executeRaw("CREATE INDEX IF NOT EXISTS " + TABLE_NAME + "_MASSSPECID_DATE_IDX ON " + TABLE_NAME + "(" + MASSSPECID_FIELD_NAME + ", " + DATE_FIELD_NAME + ")");
+		// H2 cannot scan an index backwards, so newest-first ORDER BY ... LIMIT needs its own index.
+		dao.executeRaw("CREATE INDEX IF NOT EXISTS " + TABLE_NAME + "_MASSSPECID_DATE_DESC_IDX ON " + TABLE_NAME + "(" + MASSSPECID_FIELD_NAME + " DESC, " + DATE_FIELD_NAME + " DESC)");
+	}
 
 	public ScanV3(ScanV3 scan) {
 		super(scan);

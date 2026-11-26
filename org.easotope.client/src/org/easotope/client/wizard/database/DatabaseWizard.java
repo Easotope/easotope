@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -111,6 +111,11 @@ public class DatabaseWizard extends Wizard {
 	}
 
 	public boolean performCancel() {
+		// Stopping mid-upgrade would leave the database partly upgraded.
+		if (processor != null && processor.getUpgradeMessage() != null) {
+			return false;
+		}
+
 		folderTestPage.cancelPendingEvents();
 		genericTestPage.cancelPendingEvents();
 		initializePage.cancelPendingEvents();

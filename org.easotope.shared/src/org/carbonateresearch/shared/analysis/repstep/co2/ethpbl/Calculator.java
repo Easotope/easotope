@@ -28,6 +28,7 @@
 package org.carbonateresearch.shared.analysis.repstep.co2.ethpbl;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Hashtable;
@@ -140,6 +141,10 @@ public class Calculator extends RepStepCalculator {
 	private Hashtable<String,Object> largestCycle = new Hashtable<String,Object>();
 	private HashMap<String,Double> largestBackground = new HashMap<String,Double>();
 
+	private int[] enabledScanPadNumbers = null;
+	private Object[] scanDataInputs = null;
+	private Object[] scanData = null;
+
 	private Hashtable<String, Object> getLargestCycle() {	
 		return largestCycle;
 	}
@@ -194,6 +199,14 @@ public class Calculator extends RepStepCalculator {
 	}
 
 	@Override
+	public void resetStepCache() {
+		super.resetStepCache();
+		enabledScanPadNumbers = null;
+		scanDataInputs = null;
+		scanData = null;
+	}
+
+	@Override
 	public void calculate(ReplicatePad[] replicatePads, int padNumber, DependencyManager dependencyManager) {	
 
 		ArrayList<ReplicatePad> scanFiles = new ArrayList<ReplicatePad>();
@@ -201,35 +214,51 @@ public class Calculator extends RepStepCalculator {
 		ReplicatePad scanFileBefore = null;
 		ReplicatePad scanFileAfter = null;
 
-		for (int i=padNumber; i>=0; i--) {
-			if (replicatePads[i].getReplicateType() == ReplicateType.SCAN && !isTrue(replicatePads[i], INPUT_LABEL_DISABLED)) {
-				if (nbScansSelected==0 && getCorrectionType()==PBLCorrectionType.NearestScan) {
-					scanFileBefore = replicatePads[i];
+		if (enabledScanPadNumbers == null) {
+			ArrayList<Integer> padNumbers = new ArrayList<Integer>();
+
+			for (int i=0; i<replicatePads.length; i++) {
+				if (replicatePads[i].getReplicateType() == ReplicateType.SCAN && !isTrue(replicatePads[i], INPUT_LABEL_DISABLED)) {
+					padNumbers.add(i);
 				}
-				if (getCorrectionType()!=PBLCorrectionType.NearestScan) {
-					scanFiles.add(replicatePads[i]);
-				}
-				nbScansSelected++;
-				if (nbScansSelected==getMinNumScansBeforeAfter() || getCorrectionType()==PBLCorrectionType.NearestScan || getCorrectionType()==PBLCorrectionType.Interpolate) {
-					break;
-				}
+			}
+
+			enabledScanPadNumbers = padNumbers.stream().mapToInt(Integer::intValue).toArray();
+		}
+
+		int position = Arrays.binarySearch(enabledScanPadNumbers, padNumber);
+		int firstAtOrAfter = position >= 0 ? position : -position - 1;
+		int lastAtOrBefore = position >= 0 ? position : -position - 2;
+
+		for (int j=lastAtOrBefore; j>=0; j--) {
+			ReplicatePad scan = replicatePads[enabledScanPadNumbers[j]];
+
+			if (nbScansSelected==0 && getCorrectionType()==PBLCorrectionType.NearestScan) {
+				scanFileBefore = scan;
+			}
+			if (getCorrectionType()!=PBLCorrectionType.NearestScan) {
+				scanFiles.add(scan);
+			}
+			nbScansSelected++;
+			if (nbScansSelected==getMinNumScansBeforeAfter() || getCorrectionType()==PBLCorrectionType.NearestScan || getCorrectionType()==PBLCorrectionType.Interpolate) {
+				break;
 			}
 		}
 
 		nbScansSelected=0;
-		
-		for (int i=padNumber; i<replicatePads.length; i++) {
-			if (replicatePads[i].getReplicateType() == ReplicateType.SCAN && !isTrue(replicatePads[i], INPUT_LABEL_DISABLED)) {
-				if (nbScansSelected==0 && getCorrectionType()==PBLCorrectionType.NearestScan) {
-					scanFileAfter = replicatePads[i];					
-				}
-				if (getCorrectionType()!=PBLCorrectionType.NearestScan) {
-					scanFiles.add(replicatePads[i]);
-				}
-				nbScansSelected++;
-				if (nbScansSelected==getMinNumScansBeforeAfter() || getCorrectionType()==PBLCorrectionType.NearestScan || getCorrectionType()==PBLCorrectionType.Interpolate) {
-					break;
-				}
+
+		for (int j=firstAtOrAfter; j<enabledScanPadNumbers.length; j++) {
+			ReplicatePad scan = replicatePads[enabledScanPadNumbers[j]];
+
+			if (nbScansSelected==0 && getCorrectionType()==PBLCorrectionType.NearestScan) {
+				scanFileAfter = scan;
+			}
+			if (getCorrectionType()!=PBLCorrectionType.NearestScan) {
+				scanFiles.add(scan);
+			}
+			nbScansSelected++;
+			if (nbScansSelected==getMinNumScansBeforeAfter() || getCorrectionType()==PBLCorrectionType.NearestScan || getCorrectionType()==PBLCorrectionType.Interpolate) {
+				break;
 			}
 		}
 
@@ -277,7 +306,19 @@ public class Calculator extends RepStepCalculator {
 
 		// After all of the channels are cycled through, put the replicate background in the volatile and calculate the scan backgrounds for the volatiles
 		replicatePads[padNumber].setVolatileData(getVolatileDataThisReplicateBackgroundsKey(), backgroundPointThisRep);
-		calculateVolatileScanData(replicatePads,padNumber,dependencyManager);
+
+		// Depends on the target only through the largest cycle, which rarely changes from one target to
+		// the next. A computation that throws isn't kept, so it throws again for the next target.
+		Object[] inputs = { getLargestCycle().get("cycle pad"), getLargestCycle().get("label"), getLargestCycle().get("mz10ToMeasurment") };
+
+		if (scanData == null || !Arrays.equals(scanDataInputs, inputs)) {
+			scanData = calculateVolatileScanData(replicatePads);
+			scanDataInputs = inputs;
+		}
+
+		replicatePads[padNumber].setVolatileData(getVolatileDataAllBackgroundsKey(), scanData[0]);
+		replicatePads[padNumber].setVolatileData(getVolatileDataAverageBackgroundsKey(), scanData[1]);
+		replicatePads[padNumber].setVolatileData(getVolatileDataMaximumCycle(), scanData[2]);
 	}
 
 	private void calculateAcquisition(AcquisitionPad acquisitionPad, ArrayList<ReplicatePad> scanFileReplicatePad) {
@@ -431,7 +472,7 @@ public class Calculator extends RepStepCalculator {
 		return thisPBLbackground;
 	}
 
-	private void calculateVolatileScanData (ReplicatePad[] replicatePads, int padNumber, DependencyManager dependencyManager) {
+	private Object[] calculateVolatileScanData (ReplicatePad[] replicatePads) {
 		/*
 		 * The goal of this method is to calculate data points and smooth lines for the volatile data, to be used in the graphics Composite 
 		 */
@@ -581,10 +622,8 @@ public class Calculator extends RepStepCalculator {
 
 		} // end of channel, go to the next channel
 		
-		// write the background data to the volatile data
-		replicatePads[padNumber].setVolatileData(getVolatileDataAllBackgroundsKey(), backgrounds); // all the activated Bkg points at 14V that the graphics controller can plot
-		replicatePads[padNumber].setVolatileData(getVolatileDataAverageBackgroundsKey(), MoAvBackgrounds); // the points for the moving average at 14V
-		replicatePads[padNumber].setVolatileData(getVolatileDataMaximumCycle(), " " + Math.round(Mv44Ref)); // the value of the 44 beam used on the axis label
+		// all the activated Bkg points at 14V that the graphics controller can plot; the points for the moving average at 14V; the value of the 44 beam used on the axis label
+		return new Object[] { backgrounds, MoAvBackgrounds, " " + Math.round(Mv44Ref) };
 	}
 
 	static {

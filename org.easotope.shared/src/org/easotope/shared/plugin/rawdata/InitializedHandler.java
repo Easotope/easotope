@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -39,7 +39,7 @@ import org.easotope.framework.dbcore.util.RawFileManager;
 import org.easotope.shared.rawdata.tables.AcquisitionInputV0;
 import org.easotope.shared.rawdata.tables.AcquisitionParsedV2;
 import org.easotope.shared.rawdata.tables.Project;
-import org.easotope.shared.rawdata.tables.ReplicateV1;
+import org.easotope.shared.rawdata.tables.ReplicateV2;
 import org.easotope.shared.rawdata.tables.Sample;
 import org.easotope.shared.rawdata.tables.ScanFileInputV0;
 import org.easotope.shared.rawdata.tables.ScanFileParsedV2;
@@ -55,11 +55,13 @@ public class InitializedHandler {
 			TableUtils.createTableIfNotExists(connectionSource, Sample.class);
 			TableUtils.createTableIfNotExists(connectionSource, RawFile.class);
 
-			TableUtils.createTableIfNotExists(connectionSource, ReplicateV1.class);
+			TableUtils.createTableIfNotExists(connectionSource, ReplicateV2.class);
+			ReplicateV2.createIndexes(connectionSource);
 			TableUtils.createTableIfNotExists(connectionSource, AcquisitionInputV0.class);
 			TableUtils.createTableIfNotExists(connectionSource, AcquisitionParsedV2.class);
 
 			TableUtils.createTableIfNotExists(connectionSource, ScanV3.class);
+			ScanV3.createIndexes(connectionSource);
 			TableUtils.createTableIfNotExists(connectionSource, ScanFileInputV0.class);
 			TableUtils.createTableIfNotExists(connectionSource, ScanFileParsedV2.class);
 

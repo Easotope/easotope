@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -58,6 +58,7 @@ public abstract class Pad implements Comparable<Pad> {
 	protected HashMap<String,Object> data = new HashMap<String,Object>();
 	protected ArrayList<Pad> children = new ArrayList<Pad>();
 	private HashMap<String,Object> volatileData = null;
+	private long modificationCount = 0;
 
 	abstract public String getPrintableIdentifier();
 	abstract boolean hasDisabled();
@@ -70,6 +71,7 @@ public abstract class Pad implements Comparable<Pad> {
 
 		this.parent = parent;
 		this.parent.children.add(this);
+		parent.modified();
 	}
 
 	Pad(Pad parent, Pad oldPad) {
@@ -79,6 +81,7 @@ public abstract class Pad implements Comparable<Pad> {
 
 		if (parent != null) {
 			this.parent.children.add(this);
+			parent.modified();
 		}
 
 		for (String property : oldPad.data.keySet()) {
@@ -120,6 +123,7 @@ public abstract class Pad implements Comparable<Pad> {
 
 		this.parent = parent;
 		this.parent.children.add(this);
+		parent.modified();
 
 		for (String property : allProperties) {
 			int cellTypeOrdinal = input.readByte();
@@ -196,9 +200,23 @@ public abstract class Pad implements Comparable<Pad> {
 	public void reassignToParent(Pad parent) {
 		assert(this.parent.children.size() == 0 || this.parent.children.get(0).getClass() == this.getClass());
 		this.parent.children.remove(this);
+		this.parent.modified();
 		this.parent = parent;
 		this.parent.children.add(this);
 		Collections.sort(this.parent.children);
+		this.parent.modified();
+	}
+
+	// Accumulators reuse their computed values while this is unchanged, so every change to a pad's
+	// data or children must call modified().
+	void modified() {
+		for (Pad pad = this; pad != null; pad = pad.parent) {
+			pad.modificationCount++;
+		}
+	}
+
+	long getModificationCount() {
+		return modificationCount;
 	}
 
 	public void recursivelyAddChildrenToList(ArrayList<Pad> listOfNodes) {
@@ -210,14 +228,17 @@ public abstract class Pad implements Comparable<Pad> {
 
 	public void clearData() {
 		data.clear();
+		modified();
 	}
 	
 	public void removeAllChildren() {
 		children.clear();
+		modified();
 	}
 
 	public void removeChild(Pad child) {
 		children.remove(child);
+		modified();
 	}
 
 	public void removeChildren(HashSet<Pad> unwanted) {
@@ -228,6 +249,8 @@ public abstract class Pad implements Comparable<Pad> {
 				iter.remove();
 			}
 		}
+
+		modified();
 	}
 
 	public Object getValue(String string) {
@@ -246,6 +269,7 @@ public abstract class Pad implements Comparable<Pad> {
 		}
 
 		data.put(property, object);
+		modified();
 	}
 
 	public void setAccumulator(String meanProperty, String stdDevSampleProperty, String stdErrProperty, String clProperty, boolean isRecursive) {
@@ -266,6 +290,8 @@ public abstract class Pad implements Comparable<Pad> {
 		if (clProperty != null) {
 			data.put(clProperty, new AccumulatorCL(accumulator));
 		}
+
+		modified();
 	}
 
 	public Pad getParent() {
@@ -414,6 +440,7 @@ public abstract class Pad implements Comparable<Pad> {
 
 	public void removeChild(int index) {
 		children.remove(index);
+		modified();
 	}
 
 	public void trimChildrenToLevel(Class<?> clazz) {
@@ -430,6 +457,7 @@ public abstract class Pad implements Comparable<Pad> {
 			}
 
 			children.clear();
+			modified();
 
 		} else {
 			for (Pad pad : children) {

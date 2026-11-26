@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -45,7 +45,6 @@ public class CorrIntervalError extends TableObjectWithIntegerId {
 	public static final String REPSTEP_CLASS_FIELD_NAME = "REPSTEPCLASS";
 	public static final String ERROR_MESSAGE_FIELD_NAME = "ERRORMESSAGE";
 
-	// TODO there should be a dual index here
 	@DatabaseField(columnName=CORR_INTERVAL_ID_FIELD_NAME)
 	public int corrIntervalId;
 	@DatabaseField(columnName=DATA_ANALYSIS_ID_FIELD_NAME)

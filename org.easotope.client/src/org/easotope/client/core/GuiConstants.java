@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -31,7 +31,6 @@ public class GuiConstants {
 	public static final int HORIZONTAL_LABEL_INDENT = 15;
 
 	public static final int MULTI_LINE_INPUT_HEIGHT = 100;
-	public static final int LONG_TEXT_INPUT_LIMIT = 255;
 
 	public static final int TINY_TEXT_INPUT_WIDTH = 75;
 	public static final int SHORT_TEXT_INPUT_WIDTH = 150;

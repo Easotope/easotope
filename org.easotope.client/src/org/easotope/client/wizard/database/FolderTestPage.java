@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -37,6 +37,8 @@ import org.easotope.framework.core.logging.Log;
 import org.easotope.framework.core.logging.Log.Level;
 import org.easotope.framework.dbcore.cmdprocessors.CommandListener;
 import org.easotope.framework.dbcore.cmdprocessors.FolderProcessor;
+import org.easotope.framework.dbcore.cmdprocessors.Processor;
+import org.easotope.framework.dbcore.cmdprocessors.ProcessorListener;
 import org.easotope.shared.core.PotentialGraphicsMethodsShared;
 import org.eclipse.jface.wizard.IWizardPage;
 import org.eclipse.jface.wizard.WizardPage;
@@ -50,14 +52,16 @@ import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.ProgressBar;
 
-public class FolderTestPage extends WizardPage implements CommandListener {
+public class FolderTestPage extends WizardPage implements CommandListener, ProcessorListener {
     private volatile boolean backButtonEnabled = false;
     private volatile int timersLeft;
     private volatile Timer timer;
     private volatile VersionGet versionGet;
+    private volatile FolderProcessor processor;
     private Composite stackComposite;
     private StackLayout stackLayout;
     private Composite waitComposite;
+    private Label waitLabel;
     private Composite errorComposite;
     private Composite doneComposite;
 
@@ -78,7 +82,7 @@ public class FolderTestPage extends WizardPage implements CommandListener {
 		layout.marginWidth = 5;
 		waitComposite.setLayout(layout);
 
-		Label waitLabel = new Label(waitComposite, SWT.WRAP);
+		waitLabel = new Label(waitComposite, SWT.WRAP);
 		FormData formData = new FormData();
 		formData.top = new FormAttachment(0);
 		formData.left = new FormAttachment(0);
@@ -136,6 +140,7 @@ public class FolderTestPage extends WizardPage implements CommandListener {
 			setBackButtonEnabled(false);
 			setPageComplete(false);
 			
+			waitLabel.setText(Messages.wizard_config_folderTest_wait);
 	        stackLayout.topControl = waitComposite;
 	        stackComposite.layout();
 
@@ -151,9 +156,11 @@ public class FolderTestPage extends WizardPage implements CommandListener {
 
 			DatabaseWizard wizard = (DatabaseWizard) getWizard();
 			String path = wizard.folderInputPage.getPath();
-			wizard.processor = new FolderProcessor(path, false, false, false);
-			wizard.processor.process(new VersionGet(), null, this);
-			new Thread(wizard.processor).start();
+			processor = new FolderProcessor(path, false, false, false);
+			wizard.processor = processor;
+			processor.addListener(this);
+			processor.process(new VersionGet(), null, this);
+			new Thread(processor).start();
 		}
 
 		super.setVisible(visible);
@@ -163,6 +170,11 @@ public class FolderTestPage extends WizardPage implements CommandListener {
         if (timer != null) {
         		timer.cancel();
         		timer = null;
+        }
+
+        if (processor != null) {
+        		processor.removeListener(this);
+        		processor = null;
         }
 	}
 
@@ -182,41 +194,50 @@ public class FolderTestPage extends WizardPage implements CommandListener {
 		public void run() {
 			Display.getDefault().asyncExec(new Runnable() {
 		    		public void run() {
-		    			try {
-			    			timersLeft--;
-	
-			    			if (versionGet == null && timersLeft != 0) {
-			    				return;
-			    			}
-
-			    			cancelPendingEvents();
-
-			    			if (versionGet == null || !versionGet.isServerInitialized()) {
-			    				stackLayout.topControl = errorComposite;
-	
-			    				DatabaseWizard wizard = (DatabaseWizard) getWizard();
-	
-			    				if (wizard.processor != null) {
-			    					wizard.processor.requestStop();
-			    					wizard.processor = null;
-			    				}
-			    				
-			    				setPageComplete(true);
-	
-			    			} else {
-			    				stackLayout.topControl = doneComposite;
-			    			}
-	
-			    	        stackComposite.layout();
-			    	        
-			    			setBackButtonEnabled(true);
-
-					} catch (Exception e) {
-						Log.getInstance().log(Level.INFO, this, "unexpected exception", e);
-						PotentialGraphicsMethodsShared.reportErrorToUser(Display.getDefault(), e);
-					}
+		    			timersLeft--;
+		    			showResultIfReady();
 		    		}
 		    	});
+		}
+	}
+
+	private void showResultIfReady() {
+		try {
+			if (timer == null) {
+				return;
+			}
+
+			// Upgrades outlast the timeout; once connected, VersionGet is next in the queue.
+			if (versionGet == null && (timersLeft > 0 || processor.getUpgradeMessage() != null || processor.isConnected())) {
+				return;
+			}
+
+			cancelPendingEvents();
+			((DatabaseWizardDialog) getContainer()).setCancelEnabled(true);
+
+			if (versionGet == null || !versionGet.isServerInitialized()) {
+				stackLayout.topControl = errorComposite;
+
+				DatabaseWizard wizard = (DatabaseWizard) getWizard();
+
+				if (wizard.processor != null) {
+					wizard.processor.requestStop();
+					wizard.processor = null;
+				}
+
+				setPageComplete(true);
+
+			} else {
+				stackLayout.topControl = doneComposite;
+			}
+
+			stackComposite.layout();
+
+			setBackButtonEnabled(true);
+
+		} catch (Exception e) {
+			Log.getInstance().log(Level.INFO, this, "unexpected exception", e);
+			PotentialGraphicsMethodsShared.reportErrorToUser(Display.getDefault(), e);
 		}
 	}
 
@@ -230,6 +251,44 @@ public class FolderTestPage extends WizardPage implements CommandListener {
 
 	@Override
 	public void commandExecuted(Command getDbVersion) {
-		this.versionGet = (VersionGet) getDbVersion;  
+		this.versionGet = (VersionGet) getDbVersion;
+
+		Display.getDefault().asyncExec(new Runnable() {
+			public void run() {
+				if (timersLeft <= 0) {
+					showResultIfReady();
+				}
+			}
+		});
+	}
+
+	@Override
+	public void processorStatusChanged(final Processor processor) {
+		Display.getDefault().asyncExec(new Runnable() {
+			public void run() {
+				try {
+					if (processor != FolderTestPage.this.processor || waitLabel.isDisposed()) {
+						return;
+					}
+
+					String upgradeMessage = processor.getUpgradeMessage();
+					waitLabel.setText(upgradeMessage != null ? upgradeMessage : Messages.wizard_config_folderTest_wait);
+					waitComposite.layout(true);
+					((DatabaseWizardDialog) getContainer()).setCancelEnabled(upgradeMessage == null);
+
+				} catch (Exception e) {
+					Log.getInstance().log(Level.INFO, this, "unexpected exception", e);
+					PotentialGraphicsMethodsShared.reportErrorToUser(Display.getDefault(), e);
+				}
+			}
+		});
+	}
+
+	@Override
+	public void processorConnectionDropped(Processor processor) {
+	}
+
+	@Override
+	public void processorDatabaseError(Processor processor, String message) {
 	}
 }

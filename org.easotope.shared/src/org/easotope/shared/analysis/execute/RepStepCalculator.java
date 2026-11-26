@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -29,6 +29,7 @@ package org.easotope.shared.analysis.execute;
 
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.Set;
 
 import org.easotope.framework.core.global.OptionsInfo;
@@ -42,6 +43,7 @@ import org.easotope.shared.core.scratchpad.ReplicatePad.ReplicateType;
 
 public abstract class RepStepCalculator extends StepCalculator {
 	public enum WindowType { CorrInterval, Batch, Window };
+	public enum StandardCategory { NONE, USABLE, DISABLED, FAILED };
 
 	public final static String PARAMETER_WINDOW_TYPE = "PARAMETER_WINDOW_TYPE";
 	public final static String PARAMETER_MIN_NUM_STANDARDS_BEFORE_AFTER = "PARAMETER_MIN_NUM_STANDARDS_BEFORE_AFTER";
@@ -50,8 +52,37 @@ public abstract class RepStepCalculator extends StepCalculator {
 	public abstract DependencyManager getDependencyManager(ReplicatePad[] replicatePads, int standardNumber);
 	public abstract void calculate(ReplicatePad[] replicatePads, int padNumber, DependencyManager dependencyManager) throws EasotopeStepException;
 
+	private StandardTable standardTable = null;
+	private boolean graphDataWanted = true;
+
 	protected RepStepCalculator(RepStep repStep) {
 		super(repStep);
+	}
+
+	/**
+	 * Drops the step's standards table. Drivers call it before a step's first target and whenever
+	 * they flag a pad with errors during the step, since flagged pads leave the later windows.
+	 */
+	public void resetStepCache() {
+		standardTable = null;
+	}
+
+	/** Built on the step's first target and reused until resetStepCache(). */
+	protected StandardTable getStandardTable(ReplicatePad[] replicatePads, StandardVerifier standardVerifier, String[] inputLabels) {
+		if (standardTable == null) {
+			standardTable = new StandardTable(this, replicatePads, standardVerifier, inputLabels);
+		}
+
+		return standardTable;
+	}
+
+	// Graph data (volatile data) is only displayed from SingleReplicateCalculator results.
+	public void setGraphDataWanted(boolean graphDataWanted) {
+		this.graphDataWanted = graphDataWanted;
+	}
+
+	protected boolean isGraphDataWanted() {
+		return graphDataWanted;
 	}
 
 	public boolean appliesToContext() {
@@ -105,6 +136,25 @@ public abstract class RepStepCalculator extends StepCalculator {
 		}
 
 		return resultReplicates;
+	}
+
+	protected StandardCategory categorize(ReplicatePad replicatePad, StandardVerifier standardVerifier) {
+		if (replicatePad.getReplicateType() != ReplicateType.STANDARD_RUN || !standardVerifier.getPotentialStandardIds().contains(replicatePad.getSourceId())) {
+			return StandardCategory.NONE;
+		}
+
+		Boolean hasErrors = (Boolean) replicatePad.getVolatileData(AnalysisConstants.VOLATILE_DATA_HAS_ERRORS);
+
+		if (hasErrors != null && hasErrors == true) {
+			return StandardCategory.NONE;
+		}
+
+		if (!standardVerifier.replicatePadIsAcceptable(replicatePad)) {
+			return StandardCategory.FAILED;
+		}
+
+		Boolean disabledFlag = (Boolean) replicatePad.getValue(ReplicatePad.DISABLED);
+		return disabledFlag != null && disabledFlag ? StandardCategory.DISABLED : StandardCategory.USABLE;
 	}
 
 	public static void removeStandardIds(RepStepParams repStepParams, HashSet<Integer> standardIds) {
@@ -165,39 +215,33 @@ public abstract class RepStepCalculator extends StepCalculator {
 
 	public class StandardReplicatePads {
 		private StandardVerifier standardVerifier = null;
-		private HashSet<ReplicatePad> usable = new HashSet<ReplicatePad>();
-		private HashSet<ReplicatePad> disabled = new HashSet<ReplicatePad>();
-		private HashSet<ReplicatePad> failed = new HashSet<ReplicatePad>();
+		// Insertion (date) order keeps the floating-point sums over these reproducible.
+		private HashSet<ReplicatePad> usable = new LinkedHashSet<ReplicatePad>();
+		private HashSet<ReplicatePad> disabled = new LinkedHashSet<ReplicatePad>();
+		private HashSet<ReplicatePad> failed = new LinkedHashSet<ReplicatePad>();
 
 		public StandardReplicatePads(StandardVerifier standardVerifier) {
 			this.standardVerifier = standardVerifier;
 		}
 
 		public boolean addReplicatePad(ReplicatePad replicatePad) {
-			if (replicatePad.getReplicateType() != ReplicateType.STANDARD_RUN || !standardVerifier.getPotentialStandardIds().contains(replicatePad.getSourceId())) {
-				return false;
-			}
-
-			Boolean hasErrors = (Boolean) replicatePad.getVolatileData(AnalysisConstants.VOLATILE_DATA_HAS_ERRORS);
-
-			if (hasErrors != null && hasErrors == true) {
-				return false;
-			}
-			
-			if (standardVerifier.replicatePadIsAcceptable(replicatePad)) {
-				Boolean disabledFlag = (Boolean) replicatePad.getValue(ReplicatePad.DISABLED);
-
-				if (disabledFlag != null && disabledFlag) {
-					disabled.add(replicatePad);
-				} else {
+			switch (categorize(replicatePad, standardVerifier)) {
+				case USABLE:
 					usable.add(replicatePad);
 					return true;
-				}
 
-			} else {
-				failed.add(replicatePad);
+				case DISABLED:
+					disabled.add(replicatePad);
+					break;
+
+				case FAILED:
+					failed.add(replicatePad);
+					break;
+
+				case NONE:
+					break;
 			}
-			
+
 			return false;
 		}
 

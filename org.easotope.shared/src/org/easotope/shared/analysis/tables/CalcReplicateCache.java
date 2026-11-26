@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -71,7 +71,7 @@ public class CalcReplicateCache extends TableObjectWithIntegerId {
 	private ColumnOrdering columnOrdering;
 	@DatabaseField(columnName=FORMAT_LOOKUP_FIELD_NAME, dataType=DataType.SERIALIZABLE)
 	private FormatLookup formatLookup;
-	@DatabaseField(columnName=CORR_INTERVAL_ID_FIELD_NAME)
+	@DatabaseField(columnName=CORR_INTERVAL_ID_FIELD_NAME, index=true)
 	private int corrIntervalId;
 
 	public CalcReplicateCache() { }

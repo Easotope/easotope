@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -51,7 +51,7 @@ import org.easotope.shared.rawdata.events.ReplicateDeleted;
 import org.easotope.shared.rawdata.events.ReplicateUpdated;
 import org.easotope.shared.rawdata.events.SampleDeleted;
 import org.easotope.shared.rawdata.events.SampleUpdated;
-import org.easotope.shared.rawdata.tables.ReplicateV1;
+import org.easotope.shared.rawdata.tables.ReplicateV2;
 
 public class ReplicatePlugin extends CachePlugin {
 	@Override
@@ -74,7 +74,7 @@ public class ReplicatePlugin extends CachePlugin {
 	public void processData(Command command, CacheHashMap cache, Object[] callParameters) {
 		ReplicateGet replicateGet = (ReplicateGet) command;
 
-		ReplicateV1 replicate = replicateGet.getReplicate();
+		ReplicateV2 replicate = replicateGet.getReplicate();
 		ArrayList<Acquisition> acquisitions = replicateGet.getAcquisitions();
 		Integer projectId = replicateGet.getProjectId();
 		SampleType sampleType = replicateGet.getSampleType();
@@ -90,7 +90,7 @@ public class ReplicatePlugin extends CachePlugin {
 			@SuppressWarnings("unchecked")
 			ArrayList<Acquisition> acquisitionList = (ArrayList<Acquisition>) resultArray[1];
 
-			((InputCacheReplicateGetListener) listener).replicateGetCompleted(commandId, (ReplicateV1) resultArray[0], acquisitionList, (Integer) resultArray[2], (SampleType) resultArray[3]);
+			((InputCacheReplicateGetListener) listener).replicateGetCompleted(commandId, (ReplicateV2) resultArray[0], acquisitionList, (Integer) resultArray[2], (SampleType) resultArray[3]);
 		}
 	}
 
@@ -176,7 +176,7 @@ public class ReplicatePlugin extends CachePlugin {
 					Object[] oldArray = (Object[]) cache.get(replicateCacheKey);
 					Object[] newArray = Arrays.copyOf(oldArray, oldArray.length);
 
-					ReplicateV1 replicateCopy = new ReplicateV1((ReplicateV1) oldArray[0]);
+					ReplicateV2 replicateCopy = new ReplicateV2((ReplicateV2) oldArray[0]);
 					replicateCopy.setUserId(newUserId);
 					replicateCopy.setSampleId(newSampleId);
 					newArray[0] = replicateCopy;
@@ -198,7 +198,7 @@ public class ReplicatePlugin extends CachePlugin {
 					Object[] oldArray = (Object[]) cache.get(replicateCacheKey);
 					Object[] newArray = Arrays.copyOf(oldArray, oldArray.length);
 
-					ReplicateV1 replicateCopy = new ReplicateV1((ReplicateV1) oldArray[0]);
+					ReplicateV2 replicateCopy = new ReplicateV2((ReplicateV2) oldArray[0]);
 					replicateCopy.setUserId(newUserId);
 					newArray[0] = replicateCopy;
 
@@ -219,7 +219,7 @@ public class ReplicatePlugin extends CachePlugin {
 			@SuppressWarnings("unchecked")
 			ArrayList<Acquisition> acquisitionList = (ArrayList<Acquisition>) updatedArray[1];
 
-			((InputCacheReplicateGetListener) listener).replicateUpdated(commandId, (ReplicateV1) updatedArray[0], acquisitionList, (Integer) updatedArray[2], (SampleType) updatedArray[3]);
+			((InputCacheReplicateGetListener) listener).replicateUpdated(commandId, (ReplicateV2) updatedArray[0], acquisitionList, (Integer) updatedArray[2], (SampleType) updatedArray[3]);
 		}
 	}
 
@@ -235,7 +235,7 @@ public class ReplicatePlugin extends CachePlugin {
 	public int saveData(AbstractCache abstractCache, Object[] parameters) {
 		ReplicateUpdate replicateUpdate = new ReplicateUpdate();
 
-		replicateUpdate.setReplicate((ReplicateV1) parameters[0]);
+		replicateUpdate.setReplicate((ReplicateV2) parameters[0]);
 
 		@SuppressWarnings("unchecked")
 		ArrayList<Acquisition> acquisitionList = (ArrayList<Acquisition>) parameters[1];

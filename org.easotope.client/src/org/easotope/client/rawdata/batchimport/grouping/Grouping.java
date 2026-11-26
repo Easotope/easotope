@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -43,7 +43,6 @@ public class Grouping {
 		new GroupingManual()
 	};
 
-	@SuppressWarnings("serial")
 	public static CacheList<GroupingAlgorithm> groupingMenu = new CacheList<GroupingAlgorithm>() {{
 		for (int i=0; i<groupingAlgorithms.length; i++) {
 			put(i+1, groupingAlgorithms[i]);

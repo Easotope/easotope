@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -89,7 +89,7 @@ import org.easotope.shared.rawdata.cache.input.replicate.InputCacheReplicateSave
 import org.easotope.shared.rawdata.cache.input.sample.InputCacheSampleGetListener;
 import org.easotope.shared.rawdata.cache.input.samplelist.InputCacheSampleListGetListener;
 import org.easotope.shared.rawdata.cache.input.samplelist.SampleList;
-import org.easotope.shared.rawdata.tables.ReplicateV1;
+import org.easotope.shared.rawdata.tables.ReplicateV2;
 import org.easotope.shared.rawdata.tables.Sample;
 import org.eclipse.jface.dialogs.MessageDialog;
 import org.eclipse.swt.SWT;
@@ -146,7 +146,7 @@ public class ReplicateComposite extends EditorComposite
 	private SampleType currentSampleType;
 	private AcidTempList currentAcidTempList;
 
-	private ReplicateV1 newReplicate = new ReplicateV1();
+	private ReplicateV2 newReplicate = new ReplicateV2();
 	private CorrIntervalList currentCorrIntervalList = null;
 	private boolean resultsNeedUpdating = true;
 	private Integer sourceId;
@@ -165,6 +165,8 @@ public class ReplicateComposite extends EditorComposite
 	private VButton disabled;
 	private Canvas disabledError;
 	private VText description;
+	private VText run;
+	private String autoFilledRun = "";
 
 	private AcquisitionsWidget acquisitionsWidget;
 	private ResultsComposite resultsComposite;
@@ -366,7 +368,7 @@ public class ReplicateComposite extends EditorComposite
 		gridData.horizontalAlignment = SWT.FILL;
 		secondLineComposite.setLayoutData(gridData);
 		gridLayout = new GridLayout();
-		gridLayout.numColumns = standardMode ? 3 : 4;
+		gridLayout.numColumns = standardMode ? 4 : 5;
 		gridLayout.marginHeight = 0;
 		gridLayout.marginWidth = 0;
 		gridLayout.horizontalSpacing = 0;
@@ -561,6 +563,38 @@ public class ReplicateComposite extends EditorComposite
 			}
 		});
 
+		Composite runComposite = new Composite(secondLineComposite, SWT.NONE);
+		gridData = new GridData();
+		gridData.verticalAlignment = SWT.CENTER;
+		gridData.horizontalIndent = GuiConstants.HORIZONTAL_LABEL_INDENT;
+		runComposite.setLayoutData(gridData);
+		gridLayout = new GridLayout();
+		gridLayout.numColumns = 2;
+		gridLayout.marginHeight = 0;
+		gridLayout.marginWidth = 0;
+		gridLayout.horizontalSpacing = 0;
+		runComposite.setLayout(gridLayout);
+
+		final Label runLabel = new Label(runComposite, SWT.NONE);
+		gridData = new GridData();
+		gridData.verticalAlignment = SWT.CENTER;
+		runLabel.setLayoutData(gridData);
+		runLabel.setText(Messages.replicateComposite_runLabel);
+
+		run = new VText(runComposite, SWT.BORDER);
+		gridData = new GridData();
+		gridData.verticalAlignment = SWT.CENTER;
+		gridData.widthHint = GuiConstants.SHORT_TEXT_INPUT_WIDTH;
+		run.setLayoutData(gridData);
+		run.setTextLimit(DatabaseConstants.MAX_STRING_LENGTH);
+		run.addListener(SWT.KeyUp, new LoggingAdaptor() {
+			@Override
+			public void loggingHandleEvent(Event event) {
+				resultsNeedUpdating = true;
+				widgetStatusChanged();
+			}
+		});
+
 		Composite rightComposite = new Composite(this, SWT.NONE);
 		formData = new FormData();
 		formData.top = new FormAttachment(0);
@@ -582,7 +616,7 @@ public class ReplicateComposite extends EditorComposite
 		gridData.verticalAlignment = SWT.FILL;
 		gridData.grabExcessVerticalSpace = true;
 		description.setLayoutData(gridData);
-		description.setTextLimit(GuiConstants.LONG_TEXT_INPUT_LIMIT);
+		description.setTextLimit(DatabaseConstants.MAX_STRING_LENGTH);
 		description.addListener(SWT.KeyUp, new LoggingAdaptor() {
 			@Override
 			public void loggingHandleEvent(Event event) {
@@ -621,6 +655,24 @@ public class ReplicateComposite extends EditorComposite
 
 				newReplicate.setDate(earliestDate);
 				newReplicate.setChannelToMzX10(getChannelToMZX10());
+
+				// A new replicate's run follows its acquisitions until the user types one.
+				if (getCurrentReplicate() == null && run.getText().equals(autoFilledRun)) {
+					String earliestRun = "";
+
+					for (Acquisition acquisition : acquisitions) {
+						Object acquisitionRun = acquisition.getAcquisitionParsed().getMisc().get(InputParameter.Run);
+						String normalizedRun = ReplicateV2.normalizeRun(acquisitionRun instanceof String ? (String) acquisitionRun : null);
+
+						if (!normalizedRun.isEmpty()) {
+							earliestRun = normalizedRun;
+							break;
+						}
+					}
+
+					run.setTextButLeaveRevertValue(earliestRun);
+					autoFilledRun = earliestRun;
+				}
 
 				resultsNeedUpdating = true;
 				widgetStatusChanged();
@@ -678,9 +730,9 @@ public class ReplicateComposite extends EditorComposite
 		SampleTypeCache.getInstance().removeListener(this);
 	}
 
-	private ReplicateV1 getCurrentReplicate() {
+	private ReplicateV2 getCurrentReplicate() {
 		Object[] currentObject = (Object[]) getCurrentObject();
-		return currentObject != null ? (ReplicateV1) currentObject[0] : null;
+		return currentObject != null ? (ReplicateV2) currentObject[0] : null;
 	}
 
 	private ArrayList<Acquisition> getCurrentAcquisitions() {
@@ -834,7 +886,7 @@ public class ReplicateComposite extends EditorComposite
 
 	@Override
 	protected void setCurrentFieldValues() {
-		ReplicateV1 currentReplicate = getCurrentReplicate();
+		ReplicateV2 currentReplicate = getCurrentReplicate();
 
 		id.setText(String.valueOf(currentReplicate.getId()));
 		massSpec.selectInteger(currentReplicate.getMassSpecId());
@@ -865,6 +917,7 @@ public class ReplicateComposite extends EditorComposite
 
 		disabled.setSelection(currentReplicate.isDisabled());
 		description.setText(currentReplicate.getDescription());
+		run.setText(currentReplicate.getRun());
 		
 		ArrayList<Acquisition> currentAcquisitions = getCurrentAcquisitions();
 		ArrayList<Acquisition> acquistions = new ArrayList<Acquisition>();
@@ -916,6 +969,8 @@ public class ReplicateComposite extends EditorComposite
 
 		disabled.setSelection(false);
 		description.setText("");
+		run.setText("");
+		autoFilledRun = "";
 		acquisitionsWidget.setAcquisitions(new ArrayList<Acquisition>());
 		
 		resultsNeedUpdating = true;
@@ -983,6 +1038,13 @@ public class ReplicateComposite extends EditorComposite
 		description.setEnabled(hasGeneralEditPermission);
 
 		if (!hasGeneralEditPermission) {
+			run.revert();
+			resultsNeedUpdating = true;
+		}
+
+		run.setEnabled(hasGeneralEditPermission);
+
+		if (!hasGeneralEditPermission) {
 			acquisitionsWidget.revert();
 			resultsNeedUpdating = true;
 		}
@@ -1001,6 +1063,7 @@ public class ReplicateComposite extends EditorComposite
 		acidTemp.setEnabled(false);
 		disabled.setEnabled(false);
 		description.setEnabled(false);
+		run.setEnabled(false);
 		acquisitionsWidget.setEnabled(false);
 	}
 
@@ -1015,6 +1078,7 @@ public class ReplicateComposite extends EditorComposite
 		fieldsContainNewData = fieldsContainNewData || (acidTempComposite.isVisible() && acidTemp.hasChanged());
 		fieldsContainNewData = fieldsContainNewData || disabled.hasChanged();
 		fieldsContainNewData = fieldsContainNewData || description.hasChanged();
+		fieldsContainNewData = fieldsContainNewData || run.hasChanged();
 		fieldsContainNewData = fieldsContainNewData || acquisitionsWidget.hasChanged();
 
 		return fieldsContainNewData;
@@ -1029,6 +1093,7 @@ public class ReplicateComposite extends EditorComposite
 		newReplicate.setUserId(user.getSelectedInteger());
 		newReplicate.setDisabled(disabled.getSelection());
 		newReplicate.setDescription(description.getText());
+		newReplicate.setRun(ReplicateV2.normalizeRun(run.getText()));
 
 		boolean shouldBeError = false;
 
@@ -1250,7 +1315,7 @@ public class ReplicateComposite extends EditorComposite
 			return false; 
 		}
 
-		ReplicateV1 currentReplicate = getCurrentReplicate();
+		ReplicateV2 currentReplicate = getCurrentReplicate();
 
 		if (currentReplicate != null) {
 			if (LoginInfoCache.getInstance().getPermissions().isCanDeleteAll()) {
@@ -1309,7 +1374,7 @@ public class ReplicateComposite extends EditorComposite
 	}
 
 	@Override
-	public void replicateGetCompleted(int commandId, ReplicateV1 replicate, ArrayList<Acquisition> acquisitions, Integer projectId, SampleType sampleType) {
+	public void replicateGetCompleted(int commandId, ReplicateV2 replicate, ArrayList<Acquisition> acquisitions, Integer projectId, SampleType sampleType) {
 		if (commandIdForKey(WAITING_FOR_REPLICATE) == commandId) {
 			newObject(WAITING_FOR_REPLICATE, new Object[] { replicate, acquisitions, projectId, sampleType });
 			newReplicate.setChannelToMzX10(getChannelToMZX10());
@@ -1324,7 +1389,7 @@ public class ReplicateComposite extends EditorComposite
 	}
 
 	@Override
-	public void replicateUpdated(int commandId, ReplicateV1 replicate, ArrayList<Acquisition> acquisitions, Integer projectId, SampleType sampleType) {
+	public void replicateUpdated(int commandId, ReplicateV2 replicate, ArrayList<Acquisition> acquisitions, Integer projectId, SampleType sampleType) {
 		if (getCurrentReplicate() != null && getCurrentReplicate().getId() == replicate.getId()) {
 			updateObject(new Object[] { replicate, acquisitions, projectId, sampleType }, Messages.replicateComposite_replicateHasBeenUpdated);
 			newReplicate.setChannelToMzX10(getChannelToMZX10());

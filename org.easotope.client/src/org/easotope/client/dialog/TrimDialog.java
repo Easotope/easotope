@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -51,23 +51,26 @@ import org.easotope.shared.admin.tables.MassSpec;
 import org.easotope.shared.admin.tables.RefGas;
 import org.easotope.shared.admin.tables.SampleType;
 import org.easotope.shared.admin.tables.Standard;
+import org.easotope.shared.analysis.session.SessionMaintenance;
 import org.easotope.shared.analysis.tables.CalcRepToCalcSamp;
 import org.easotope.shared.analysis.tables.CalcReplicateCache;
 import org.easotope.shared.analysis.tables.CalcSampleCache;
 import org.easotope.shared.analysis.tables.CorrIntervalError;
 import org.easotope.shared.analysis.tables.CorrIntervalScratchPad;
-import org.easotope.shared.analysis.tables.CorrIntervalV1;
+import org.easotope.shared.analysis.tables.CorrIntervalV2;
 import org.easotope.shared.analysis.tables.RepAnalysisChoice;
 import org.easotope.shared.analysis.tables.RepStep;
 import org.easotope.shared.analysis.tables.RepStepParams;
 import org.easotope.shared.analysis.tables.SamStepParams;
+import org.easotope.shared.analysis.tables.Session;
 import org.easotope.shared.core.tables.Permissions;
 import org.easotope.shared.core.tables.Preferences;
 import org.easotope.shared.core.tables.TableLayout;
+import org.easotope.shared.rawdata.InitialRepPadStore;
 import org.easotope.shared.rawdata.common.DeleteReplicate;
 import org.easotope.shared.rawdata.common.DeleteScan;
 import org.easotope.shared.rawdata.tables.Project;
-import org.easotope.shared.rawdata.tables.ReplicateV1;
+import org.easotope.shared.rawdata.tables.ReplicateV2;
 import org.easotope.shared.rawdata.tables.Sample;
 import org.easotope.shared.rawdata.tables.ScanV3;
 import org.eclipse.swt.SWT;
@@ -532,7 +535,7 @@ public class TrimDialog extends Dialog {
 		private void markAll() throws SQLException {
 			Dao<Project,Integer> projectDao = DaoManager.createDao(connectionSource, Project.class);
 			Dao<Sample,Integer> sampleDao = DaoManager.createDao(connectionSource, Sample.class);
-			Dao<ReplicateV1,Integer> replicateDao = DaoManager.createDao(connectionSource, ReplicateV1.class);
+			Dao<ReplicateV2,Integer> replicateDao = DaoManager.createDao(connectionSource, ReplicateV2.class);
 			Dao<RepAnalysisChoice,Integer> repAnalysisChoiceDao = DaoManager.createDao(connectionSource, RepAnalysisChoice.class);
 			Dao<SamStepParams,Integer> samStepParamsDao = DaoManager.createDao(connectionSource, SamStepParams.class);
 
@@ -543,7 +546,7 @@ public class TrimDialog extends Dialog {
 					sampleIds.add(sample.getId());
 					sampleTypeIds.add(sample.getSampleTypeId());
 
-					for (ReplicateV1 replicate : replicateDao.queryForEq(ReplicateV1.SAMPLEID_FIELD_NAME, sample.getId())) {
+					for (ReplicateV2 replicate : replicateDao.queryForEq(ReplicateV2.SAMPLEID_FIELD_NAME, sample.getId())) {
 						replicateIds.add(replicate.getId());
 						markAllForSampleReplicate(replicate);
 					}
@@ -563,8 +566,8 @@ public class TrimDialog extends Dialog {
 			}
 		}
 
-		private void markAllForSampleReplicate(ReplicateV1 replicate) throws SQLException {
-			Dao<CorrIntervalV1,Integer> corrIntervalDao = DaoManager.createDao(connectionSource, CorrIntervalV1.class);
+		private void markAllForSampleReplicate(ReplicateV2 replicate) throws SQLException {
+			Dao<CorrIntervalV2,Integer> corrIntervalDao = DaoManager.createDao(connectionSource, CorrIntervalV2.class);
 
 			massSpecIds.add(replicate.getMassSpecId());
 
@@ -572,50 +575,50 @@ public class TrimDialog extends Dialog {
 				acidTempIds.add(replicate.getAcidTempId());
 			}
 
-			QueryBuilder<CorrIntervalV1, Integer> queryBuilderCorrInterval = corrIntervalDao.queryBuilder();
+			QueryBuilder<CorrIntervalV2, Integer> queryBuilderCorrInterval = corrIntervalDao.queryBuilder();
 			queryBuilderCorrInterval.where()
-				.eq(CorrIntervalV1.MASSSPECID_FIELD_NAME, replicate.getMassSpecId())
+				.eq(CorrIntervalV2.MASSSPECID_FIELD_NAME, replicate.getMassSpecId())
 				.and()
-				.le(CorrIntervalV1.VALIDFROM_FIELD_NAME, replicate.getDate())
+				.le(CorrIntervalV2.VALIDFROM_FIELD_NAME, replicate.getDate())
 				.and()
-				.gt(CorrIntervalV1.VALIDUNTIL_FIELD_NAME, replicate.getDate());
-			PreparedQuery<CorrIntervalV1> preparedQueryCorrInterval = queryBuilderCorrInterval.prepare();
+				.ge(CorrIntervalV2.VALIDUNTIL_FIELD_NAME, replicate.getDate());
+			PreparedQuery<CorrIntervalV2> preparedQueryCorrInterval = queryBuilderCorrInterval.prepare();
 
-			List<CorrIntervalV1> corrIntervalList = corrIntervalDao.query(preparedQueryCorrInterval);
+			List<CorrIntervalV2> corrIntervalList = corrIntervalDao.query(preparedQueryCorrInterval);
 
-			for (CorrIntervalV1 corrInterval : corrIntervalList) {
+			for (CorrIntervalV2 corrInterval : corrIntervalList) {
 				corrIntervalIds.add(corrInterval.getId());
 			}
 		}
 
 		private void markAllForCorrIntervalId(int corrIntervalId) throws SQLException {
-			Dao<CorrIntervalV1,Integer> corrIntervalDao = DaoManager.createDao(connectionSource, CorrIntervalV1.class);
-			Dao<ReplicateV1,Integer> replicateDao = DaoManager.createDao(connectionSource, ReplicateV1.class);
+			Dao<CorrIntervalV2,Integer> corrIntervalDao = DaoManager.createDao(connectionSource, CorrIntervalV2.class);
+			Dao<ReplicateV2,Integer> replicateDao = DaoManager.createDao(connectionSource, ReplicateV2.class);
 			Dao<Standard,Integer> standardDao = DaoManager.createDao(connectionSource, Standard.class);
 			Dao<ScanV3,Integer> scanDao = DaoManager.createDao(connectionSource, ScanV3.class);
 			Dao<RepStepParams,Integer> repStepParamsDao = DaoManager.createDao(connectionSource, RepStepParams.class);
 			Dao<RefGas,Integer> refGasDao = DaoManager.createDao(connectionSource, RefGas.class);
 
-			CorrIntervalV1 corrInterval = corrIntervalDao.queryForId(corrIntervalId);
+			CorrIntervalV2 corrInterval = corrIntervalDao.queryForId(corrIntervalId);
 
-			QueryBuilder<ReplicateV1,Integer> queryBuilderReplicate = replicateDao.queryBuilder();
-			Where<ReplicateV1,Integer> whereReplicate = queryBuilderReplicate.where();
+			QueryBuilder<ReplicateV2,Integer> queryBuilderReplicate = replicateDao.queryBuilder();
+			Where<ReplicateV2,Integer> whereReplicate = queryBuilderReplicate.where();
 			whereReplicate
-				.eq(ReplicateV1.MASSSPECID_FIELD_NAME, corrInterval.getMassSpecId())
+				.eq(ReplicateV2.MASSSPECID_FIELD_NAME, corrInterval.getMassSpecId())
 				.and()
-				.ne(ReplicateV1.STANDARDID_FIELD_NAME, DatabaseConstants.EMPTY_DB_ID)
+				.ne(ReplicateV2.STANDARDID_FIELD_NAME, DatabaseConstants.EMPTY_DB_ID)
 				.and()
-				.ge(ReplicateV1.DATE_FIELD_NAME, corrInterval.getValidFrom());
+				.ge(ReplicateV2.DATE_FIELD_NAME, corrInterval.getValidFrom());
 
 			if (corrInterval.getValidUntil() != DatabaseConstants.MAX_DATE) {
 				whereReplicate
 					.and()
-					.lt(ReplicateV1.DATE_FIELD_NAME, corrInterval.getValidUntil());
+					.le(ReplicateV2.DATE_FIELD_NAME, corrInterval.getValidUntil());
 			}
 
-			PreparedQuery<ReplicateV1> preparedQueryReplicate = queryBuilderReplicate.prepare();
+			PreparedQuery<ReplicateV2> preparedQueryReplicate = queryBuilderReplicate.prepare();
 
-			for (ReplicateV1 replicate : replicateDao.query(preparedQueryReplicate)) {
+			for (ReplicateV2 replicate : replicateDao.query(preparedQueryReplicate)) {
 				replicateIds.add(replicate.getId());
 				massSpecIds.add(replicate.getMassSpecId());
 
@@ -640,7 +643,7 @@ public class TrimDialog extends Dialog {
 			if (corrInterval.getValidUntil() != DatabaseConstants.MAX_DATE) {
 				whereScan
 					.and()
-					.lt(ReplicateV1.DATE_FIELD_NAME, corrInterval.getValidUntil());
+					.le(ScanV3.DATE_FIELD_NAME, corrInterval.getValidUntil());
 			}
 
 			PreparedQuery<ScanV3> preparedQueryScan = queryBuilderScan.prepare();
@@ -658,7 +661,7 @@ public class TrimDialog extends Dialog {
 					continue;
 				}
 
-				if (refGas.getValidFrom() >= corrInterval.getValidUntil()) {
+				if (refGas.getValidFrom() > corrInterval.getValidUntil()) {
 					continue;
 				}
 
@@ -667,6 +670,12 @@ public class TrimDialog extends Dialog {
 		}
 
 		private void removeFromTables() throws SQLException {
+			HashMap<Integer,List<CorrIntervalV2>> massSpecIdToCorrIntervalsBefore = new HashMap<Integer,List<CorrIntervalV2>>();
+
+			for (int massSpecId : massSpecIds) {
+				massSpecIdToCorrIntervalsBefore.put(massSpecId, SessionMaintenance.loadCorrIntervals(connectionSource, massSpecId));
+			}
+
 			// ACIDTEMP_V0					remove unneeded
 
 			Dao<AcidTemp,Integer> acidTempDao = DaoManager.createDao(connectionSource, AcidTemp.class);
@@ -719,13 +728,13 @@ public class TrimDialog extends Dialog {
 				corrIntervalScratchPadDao.delete(corrIntervalScratchPad);
 			}
 
-			// CORRINTERVAL_V1				remove unneeded
+			// CORRINTERVAL_V2				remove unneeded
 
-			Dao<CorrIntervalV1,Integer> corrIntervalV1Dao = DaoManager.createDao(connectionSource, CorrIntervalV1.class);
+			Dao<CorrIntervalV2,Integer> corrIntervalV2Dao = DaoManager.createDao(connectionSource, CorrIntervalV2.class);
 
-			for (CorrIntervalV1 corrInterval : corrIntervalV1Dao.queryForAll()) {
+			for (CorrIntervalV2 corrInterval : corrIntervalV2Dao.queryForAll()) {
 				if (!corrIntervalIds.contains(corrInterval.getId())) {
-					corrIntervalV1Dao.delete(corrInterval);
+					corrIntervalV2Dao.delete(corrInterval);
 				}
 			}
 
@@ -793,16 +802,17 @@ public class TrimDialog extends Dialog {
 			}
 
 			// REPANALYSIS_V0				no change
-			// REPLICATE_V1					remove unneeded
+			// REPLICATE_V2					remove unneeded
 
-			Dao<ReplicateV1,Integer> replicateDao = DaoManager.createDao(connectionSource, ReplicateV1.class);
+			Dao<ReplicateV2,Integer> replicateDao = DaoManager.createDao(connectionSource, ReplicateV2.class);
 
-			for (ReplicateV1 replicate : replicateDao.queryForAll()) {
+			for (ReplicateV2 replicate : replicateDao.queryForAll()) {
 				if (!replicateIds.contains(replicate.getId())) {
 					DeleteReplicate.deleteReplicate(connectionSource, rawFileManager, replicate);
 				} else {
 					replicate.setUserId(DatabaseConstants.ADMIN_USER_ID);
 					replicateDao.update(replicate);
+					InitialRepPadStore.remove(connectionSource, replicate.getId());
 				}
 			}
 
@@ -941,6 +951,20 @@ public class TrimDialog extends Dialog {
 			for (RawFile rawFile : rawFileDao.queryForAll()) {
 				rawFile.setUserId(DatabaseConstants.ADMIN_USER_ID);
 				rawFileDao.update(rawFile);
+			}
+
+			// SESSION_V0					remove unneeded, re-tile the rest
+
+			Dao<Session,Integer> sessionDao = DaoManager.createDao(connectionSource, Session.class);
+
+			for (Session session : sessionDao.queryForAll()) {
+				if (!massSpecIds.contains(session.getMassSpecId())) {
+					sessionDao.delete(session);
+				}
+			}
+
+			for (int massSpecId : massSpecIds) {
+				SessionMaintenance.retileAll(connectionSource, massSpecId, massSpecIdToCorrIntervalsBefore.get(massSpecId));
 			}
 		}
 

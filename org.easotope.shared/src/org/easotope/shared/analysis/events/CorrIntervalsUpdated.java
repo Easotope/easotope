@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -28,16 +28,19 @@
 package org.easotope.shared.analysis.events;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.Hashtable;
 
 import org.easotope.framework.dbcore.cmdprocessors.Event;
-import org.easotope.shared.analysis.tables.CorrIntervalV1;
+import org.easotope.shared.analysis.tables.CorrIntervalV2;
 
 public class CorrIntervalsUpdated extends Event {
 	private static final long serialVersionUID = 1L;
 
 	private int massSpecId;
-	ArrayList<CorrIntervalV1> corrIntervals = new ArrayList<CorrIntervalV1>();
+	ArrayList<CorrIntervalV2> corrIntervals = new ArrayList<CorrIntervalV2>();
+	private HashMap<Integer,Long> oldValidFroms = new HashMap<Integer,Long>();
+	private HashMap<Integer,Long> oldValidUntils = new HashMap<Integer,Long>();
 
 	public CorrIntervalsUpdated(int massSpecId) {
 		this.massSpecId = massSpecId;
@@ -52,11 +55,22 @@ public class CorrIntervalsUpdated extends Event {
 		return massSpecId;
 	}
 
-	public void addCorrInterval(CorrIntervalV1 corrInterval) {
+	/** For a new interval, oldValidFrom and oldValidUntil are EMPTY_DATE. */
+	public void addCorrInterval(CorrIntervalV2 corrInterval, long oldValidFrom, long oldValidUntil) {
 		corrIntervals.add(corrInterval);
+		oldValidFroms.put(corrInterval.getId(), oldValidFrom);
+		oldValidUntils.put(corrInterval.getId(), oldValidUntil);
 	}
 	
-	public ArrayList<CorrIntervalV1> getCorrIntervals() {
+	public ArrayList<CorrIntervalV2> getCorrIntervals() {
 		return corrIntervals;
+	}
+
+	public long getOldValidFrom(int corrIntervalId) {
+		return oldValidFroms.get(corrIntervalId);
+	}
+
+	public long getOldValidUntil(int corrIntervalId) {
+		return oldValidUntils.get(corrIntervalId);
 	}
 }

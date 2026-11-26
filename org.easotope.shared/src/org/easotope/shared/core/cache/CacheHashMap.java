@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -27,14 +27,16 @@
 
 package org.easotope.shared.core.cache;
 
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Set;
 
 public class CacheHashMap {
 	private HashMap<CacheKey,Object> cache = new HashMap<CacheKey,Object>();
+	private HashMap<CacheKey,CacheKey> keys = new HashMap<CacheKey,CacheKey>();
 
 	public Set<CacheKey> keySet() {
-		return cache.keySet();
+		return Collections.unmodifiableSet(cache.keySet());
 	}
 
 	public boolean containsKey(CacheKey cacheKey) {
@@ -42,13 +44,7 @@ public class CacheHashMap {
 	}
 
 	public CacheKey getKey(CacheKey cacheKey) {
-		for (CacheKey thisCacheKey : cache.keySet()) {
-			if (thisCacheKey.equals(cacheKey)) {
-				return thisCacheKey;
-			}
-		}
-		
-		return null;
+		return keys.get(cacheKey);
 	}
 
 	public Object get(CacheKey cacheKey) {
@@ -69,13 +65,16 @@ public class CacheHashMap {
 	public void put(CacheKey cacheKey, CachePlugin cachePlugin, Object[] callParameters, Object object) {
 		cacheKey.setRecallInfo(cachePlugin, callParameters);
 		cache.put(cacheKey, object);
+		keys.putIfAbsent(cacheKey, cacheKey);
 	}
 
 	public void remove(CacheKey cacheKey) {
 		cache.remove(cacheKey);
+		keys.remove(cacheKey);
 	}
 
 	public void clear() {
 		cache.clear();
+		keys.clear();
 	}
 }

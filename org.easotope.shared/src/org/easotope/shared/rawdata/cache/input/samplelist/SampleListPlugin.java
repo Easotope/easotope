@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -46,7 +46,7 @@ import org.easotope.shared.rawdata.events.ReplicateDeleted;
 import org.easotope.shared.rawdata.events.ReplicateUpdated;
 import org.easotope.shared.rawdata.events.SampleDeleted;
 import org.easotope.shared.rawdata.events.SampleUpdated;
-import org.easotope.shared.rawdata.tables.ReplicateV1;
+import org.easotope.shared.rawdata.tables.ReplicateV2;
 import org.easotope.shared.rawdata.tables.Sample;
 
 public class SampleListPlugin extends CachePlugin {
@@ -178,7 +178,7 @@ public class SampleListPlugin extends CachePlugin {
 		} else if (event instanceof ReplicateUpdated) {
 			ReplicateUpdated replicateUpdated = (ReplicateUpdated) event;
 
-			ReplicateV1 replicate = replicateUpdated.getReplicate();
+			ReplicateV2 replicate = replicateUpdated.getReplicate();
 			int oldSampleId = replicateUpdated.getOldSampleId();
 			boolean oldSampleHasChildren = replicateUpdated.getOldSampleHasChildren();
 			int newSampleId = replicate.getSampleId();

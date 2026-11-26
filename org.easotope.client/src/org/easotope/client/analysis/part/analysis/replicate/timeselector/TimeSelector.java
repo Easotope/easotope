@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -27,6 +27,7 @@
 
 package org.easotope.client.analysis.part.analysis.replicate.timeselector;
 
+import java.util.Arrays;
 import java.util.HashMap;
 
 import org.easotope.client.Messages;
@@ -42,10 +43,13 @@ import org.easotope.client.core.adaptors.LoggingMouseAdaptor;
 import org.easotope.client.core.adaptors.LoggingMouseMoveAdaptor;
 import org.easotope.client.core.adaptors.LoggingMouseTrackAdaptor;
 import org.easotope.client.core.adaptors.LoggingPaintAdaptor;
+import org.easotope.client.core.adaptors.LoggingSelectionAdaptor;
 import org.easotope.client.core.part.ChainedComposite;
 import org.easotope.client.core.part.ChainedPart;
 import org.easotope.client.core.widgets.SortedCombo;
 import org.easotope.framework.commands.Command;
+import org.easotope.framework.core.logging.Log;
+import org.easotope.framework.core.logging.Log.Level;
 import org.easotope.framework.dbcore.DatabaseConstants;
 import org.easotope.framework.dbcore.tables.User;
 import org.easotope.shared.admin.cache.massspec.MassSpecCache;
@@ -58,29 +62,35 @@ import org.easotope.shared.admin.cache.user.userlist.UserCacheUserListGetListene
 import org.easotope.shared.admin.cache.user.userlist.UserList;
 import org.easotope.shared.admin.tables.Standard;
 import org.easotope.shared.analysis.cache.corrinterval.CorrIntervalCache;
-import org.easotope.shared.analysis.cache.corrinterval.corrintervallist.CorrIntervalCacheCorrIntervalListGetListener;
-import org.easotope.shared.analysis.cache.corrinterval.corrintervallist.CorrIntervalList;
-import org.easotope.shared.analysis.cache.corrinterval.corrintervallist.CorrIntervalListItem;
+import org.easotope.shared.analysis.cache.corrinterval.session.CorrIntervalCacheSessionSaveListener;
+import org.easotope.shared.analysis.cache.timeline.TimelineBucket;
+import org.easotope.shared.analysis.cache.timeline.TimelineBuckets;
+import org.easotope.shared.analysis.cache.timeline.TimelineCache;
+import org.easotope.shared.analysis.cache.timeline.TimelineCorrInterval;
+import org.easotope.shared.analysis.cache.timeline.TimelineReplicate;
+import org.easotope.shared.analysis.cache.timeline.TimelineScan;
+import org.easotope.shared.analysis.cache.timeline.TimelineSession;
+import org.easotope.shared.analysis.cache.timeline.bounds.TimelineBounds;
+import org.easotope.shared.analysis.cache.timeline.bounds.TimelineCacheBoundsGetListener;
+import org.easotope.shared.analysis.cache.timeline.bucket.TimelineCacheBucketsGetListener;
+import org.easotope.shared.analysis.cache.timeline.bucket.TimelineDelivery;
 import org.easotope.shared.core.DateFormat;
 import org.easotope.shared.core.cache.logininfo.LoginInfoCache;
 import org.easotope.shared.core.cache.logininfo.logininfo.LoginInfoCacheLoginInfoGetListener;
 import org.easotope.shared.core.tables.Permissions;
 import org.easotope.shared.core.tables.Preferences;
-import org.easotope.shared.rawdata.cache.input.InputCache;
-import org.easotope.shared.rawdata.cache.input.replicatelist.InputCacheReplicateListGetListener;
-import org.easotope.shared.rawdata.cache.input.replicatelist.ReplicateList;
-import org.easotope.shared.rawdata.cache.input.replicatelist.ReplicateListItem;
-import org.easotope.shared.rawdata.cache.input.scanlist.InputCacheScanListGetListener;
-import org.easotope.shared.rawdata.cache.input.scanlist.ScanList;
-import org.easotope.shared.rawdata.cache.input.scanlist.ScanListItem;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.events.ControlEvent;
 import org.eclipse.swt.events.GestureEvent;
 import org.eclipse.swt.events.MouseEvent;
 import org.eclipse.swt.events.PaintEvent;
+import org.eclipse.swt.events.SelectionEvent;
 import org.eclipse.swt.graphics.Font;
 import org.eclipse.swt.graphics.GC;
 import org.eclipse.swt.graphics.Image;
+import org.eclipse.swt.graphics.ImageData;
+import org.eclipse.swt.graphics.PaletteData;
+import org.eclipse.swt.graphics.Pattern;
 import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.layout.FillLayout;
 import org.eclipse.swt.layout.FormAttachment;
@@ -93,20 +103,33 @@ import org.eclipse.swt.widgets.Canvas;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Event;
 import org.eclipse.swt.widgets.Label;
+import org.eclipse.swt.widgets.Menu;
+import org.eclipse.swt.widgets.MenuItem;
 import org.eclipse.swt.widgets.Slider;
 
-public class TimeSelector extends ChainedComposite implements LoginInfoCacheLoginInfoGetListener, UserCacheUserListGetListener, MassSpecCacheMassSpecListGetListener, CorrIntervalCacheCorrIntervalListGetListener, InputCacheReplicateListGetListener, StandardCacheStandardGetListener, InputCacheScanListGetListener {
+/**
+ * Loads only the buckets around the view from TimelineCache, as the user pans and zooms.
+ */
+public class TimeSelector extends ChainedComposite implements LoginInfoCacheLoginInfoGetListener, UserCacheUserListGetListener, MassSpecCacheMassSpecListGetListener, StandardCacheStandardGetListener, TimelineCacheBucketsGetListener, TimelineCacheBoundsGetListener, CorrIntervalCacheSessionSaveListener {
 	private final double DEFAULT_BUTTON_MAGNIFICATION = 1.1d;
-	private final int DEFAULT_NUM_OBJECTS_TO_SHOW = 30;
+	private final int LOAD_DELAY_MS = 150;
+	private final int MINUTES_PER_DAY = 24 * 60;
+	private final int CLICK_MAX_DRAG_PIXELS = 3;
+	private final int ITEM_MARGIN_PIXELS = 10;
+	private final int HATCH_TILE_SIZE = 8;
+	private final int HATCH_LINE_RGB = 0x999999;
+	private final int TRACKPAD_MOMENTUM_GAP_MS = 200;
+	// Far enough from the pointer that choosing the item takes a deliberate move.
+	private final int MENU_OFFSET_PIXELS = 8;
 
 	private HashMap<Integer,PointDesign> pointDesignCache = new HashMap<Integer,PointDesign>();
+	private HashMap<Integer,PointDesign> fadedPointDesignCache = new HashMap<Integer,PointDesign>();
 	private PointDesign scanPointDesign = null;
+	private PointDesign fadedScanPointDesign = null;
 
 	private int waitingForMassSpecList = Command.UNDEFINED_ID;
-	private int waitingForSampleList = Command.UNDEFINED_ID;
-	private int waitingForStandardList = Command.UNDEFINED_ID;
-	private int waitingForScanList = Command.UNDEFINED_ID;
-	private int waitingForCorrIntervalList = Command.UNDEFINED_ID;
+	private int waitingForBounds = Command.UNDEFINED_ID;
+	private int waitingForInitialLoad = Command.UNDEFINED_ID;
 
 	private CoordinateTransform coordinateTransform;
 	private FindObject findObject;
@@ -114,6 +137,20 @@ public class TimeSelector extends ChainedComposite implements LoginInfoCacheLogi
 	private RenderableItems renderableItems;
 	private Selection selection;
 	private YAxisTypes yAxisTypes;
+
+	private BucketLoader bucketLoader = null;
+	private TimelineBounds bounds = null;
+	private TimelineDelivery initialLoad = null;
+	private boolean sendingBatches = false;
+	private Runnable loadRunnable;
+
+	private Integer dragStartX = null;
+	private int dragLastX;
+	private boolean dragged = false;
+
+	private boolean trackpadGestureBegun = false;
+	private boolean trackpadScrolling = false;
+	private long lastTrackpadScrollTime;
 
 	private boolean alreadyDrawing = false;
 
@@ -125,6 +162,8 @@ public class TimeSelector extends ChainedComposite implements LoginInfoCacheLogi
 	private Canvas canvas;
 	private Image imageCache;
 	private Slider slider;
+	private Image hatchTile;
+	private Pattern hatchPattern;
 
 	public TimeSelector(ChainedPart chainedPart, Composite parent, int style) {
 		super(chainedPart, parent, style);
@@ -142,9 +181,39 @@ public class TimeSelector extends ChainedComposite implements LoginInfoCacheLogi
 		findObject = new FindObject(coordinateTransform, renderableItems, yAxisTypes);
 		hover = new Hover(coordinateTransform, yAxisTypes, findObject);
 		selection = new Selection(coordinateTransform, renderableItems, yAxisTypes);
-		
+
 		pointDesignCache.put(DatabaseConstants.EMPTY_DB_ID, new PointDesign(getDisplay(), ColorCache.getColor(getDisplay(), ColorCache.BLACK), PointStyle.X));
+		fadedPointDesignCache.put(DatabaseConstants.EMPTY_DB_ID, new PointDesign(getDisplay(), ColorCache.getFadedColor(getDisplay(), ColorCache.BLACK), PointStyle.X));
 		scanPointDesign = new PointDesign(getDisplay(), ColorCache.getColor(getDisplay(), ColorCache.BLACK), PointStyle.S);
+		fadedScanPointDesign = new PointDesign(getDisplay(), ColorCache.getFadedColor(getDisplay(), ColorCache.BLACK), PointStyle.S);
+
+		// a transparent tile, so the stripes also show over the selected interval's band
+		ImageData hatchTileData = new ImageData(HATCH_TILE_SIZE, HATCH_TILE_SIZE, 24, new PaletteData(0xFF0000, 0x00FF00, 0x0000FF));
+		hatchTileData.alphaData = new byte[HATCH_TILE_SIZE * HATCH_TILE_SIZE];
+
+		for (int i=0; i<HATCH_TILE_SIZE; i++) {
+			hatchTileData.setPixel(i, HATCH_TILE_SIZE - 1 - i, HATCH_LINE_RGB);
+			hatchTileData.setAlpha(i, HATCH_TILE_SIZE - 1 - i, 255);
+		}
+
+		// Pattern needs GDI+ on Windows; on failure drawUnloadedRegions falls back to a plain fill.
+		try {
+			hatchTile = new Image(getDisplay(), hatchTileData);
+			hatchPattern = new Pattern(getDisplay(), hatchTile);
+		} catch (RuntimeException e) {
+			Log.getInstance().log(Level.INFO, this, "could not create hatch pattern, using plain fill", e);
+		}
+
+		loadRunnable = new Runnable() {
+			@Override
+			public void run() {
+				try {
+					loadBucketsForView();
+				} catch (RuntimeException e) {
+					Log.getInstance().log(Level.INFO, TimeSelector.this, "unexpected exception", e);
+				}
+			}
+		};
 
 		Composite massSpecComposite = new Composite(this, SWT.NONE);
 		FormData formData = new FormData();
@@ -205,16 +274,7 @@ public class TimeSelector extends ChainedComposite implements LoginInfoCacheLogi
 		magnifyButton.addListener(SWT.Selection, new LoggingAdaptor() {
 			@Override
 			public void loggingHandleEvent(Event event) {
-				if (!coordinateTransform.isReady()) {
-					return;
-				}
-
-				coordinateTransform.gestureBegin(canvas.getSize().x / 2);
-				coordinateTransform.gestureMagnify(DEFAULT_BUTTON_MAGNIFICATION);
-				coordinateTransform.gestureEnd();
-
-				setSlider();
-				clearAndRedraw();
+				magnify(canvas.getSize().x / 2, DEFAULT_BUTTON_MAGNIFICATION);
 			}
 		});
 
@@ -223,16 +283,7 @@ public class TimeSelector extends ChainedComposite implements LoginInfoCacheLogi
 		reduceButton.addListener(SWT.Selection, new LoggingAdaptor() {
 			@Override
 			public void loggingHandleEvent(Event event) {
-				if (!coordinateTransform.isReady()) {
-					return;
-				}
-
-				coordinateTransform.gestureBegin(canvas.getSize().x / 2);
-				coordinateTransform.gestureMagnify(1.0d / DEFAULT_BUTTON_MAGNIFICATION);
-				coordinateTransform.gestureEnd();
-
-				setSlider();
-				clearAndRedraw();
+				magnify(canvas.getSize().x / 2, 1.0d / DEFAULT_BUTTON_MAGNIFICATION);
 			}
 		});
 
@@ -254,9 +305,9 @@ public class TimeSelector extends ChainedComposite implements LoginInfoCacheLogi
 		slider.addListener(SWT.Selection, new LoggingAdaptor() {
 			@Override
 			public void loggingHandleEvent(Event event) {
-				if (coordinateTransform.isReady() && event.detail == SWT.DRAG) {
+				if (coordinateTransform.isReady()) {
 					coordinateTransform.updateVisibleDataRange(slider.getSelection(), slider.getSelection() + slider.getThumb());
-					clearAndRedraw();
+					viewChanged();
 				}
 			}
 		});
@@ -272,8 +323,7 @@ public class TimeSelector extends ChainedComposite implements LoginInfoCacheLogi
 			public void loggingControlResized(ControlEvent e) {
 				if (coordinateTransform.isReady()) {
 					coordinateTransform.updateCanvasSizeX(canvas.getSize().x);
-					hover.reset();
-					clearAndRedraw();
+					viewChanged();
 				}
 			}
 		});
@@ -290,31 +340,59 @@ public class TimeSelector extends ChainedComposite implements LoginInfoCacheLogi
 				}
 
 				if (e.detail == SWT.GESTURE_BEGIN) {
+					trackpadGestureBegun = true;
 					coordinateTransform.gestureBegin(e.x);
 					hover.reset();
 					clearAndRedraw();
 
 				} else if (e.detail == SWT.GESTURE_MAGNIFY) {
 					coordinateTransform.gestureMagnify(e.magnification);
-					hover.reset();
-					setSlider();
-					clearAndRedraw();
+					viewChanged();
 
 				} else if (e.detail == SWT.GESTURE_PAN) {
-					coordinateTransform.gesturePan(e.xDirection);
-					hover.reset();
-					setSlider();
-					clearAndRedraw();
+					// On macOS every scroll, trackpad or mouse wheel, comes first as GESTURE_PAN, and
+					// doit=false stops SWT turning it into a wheel event. A trackpad scroll arrives inside
+					// a begun gesture, followed by momentum events with no gesture phase; these are
+					// recognised by arriving less than TRACKPAD_MOMENTUM_GAP_MS apart. Not tested on
+					// other platforms.
+					long time = e.time & 0xFFFFFFFFL;
+
+					if (trackpadGestureBegun || (trackpadScrolling && time - lastTrackpadScrollTime < TRACKPAD_MOMENTUM_GAP_MS)) {
+						trackpadScrolling = true;
+						lastTrackpadScrollTime = time;
+						e.doit = false;
+					} else {
+						trackpadScrolling = false;
+					}
 
 				} else if (e.detail == SWT.GESTURE_END) {
+					trackpadGestureBegun = false;
 					coordinateTransform.gestureEnd();
-					hover.reset();
-					clearAndRedraw();
+					viewChanged();
 				}
+			}
+		});
+		canvas.addListener(SWT.MouseVerticalWheel, new LoggingAdaptor() {
+			@Override
+			public void loggingHandleEvent(Event event) {
+				magnify(event.x, (event.count > 0) ? DEFAULT_BUTTON_MAGNIFICATION : 1.0d / DEFAULT_BUTTON_MAGNIFICATION);
 			}
 		});
 		canvas.addMouseMoveListener(new LoggingMouseMoveAdaptor() {
 			public void loggingMouseMove(MouseEvent e) {
+				if (dragStartX != null && coordinateTransform.isReady()) {
+					if (Math.abs(e.x - dragStartX) > CLICK_MAX_DRAG_PIXELS) {
+						dragged = true;
+					}
+
+					if (dragged) {
+						coordinateTransform.pan(e.x - dragLastX);
+						dragLastX = e.x;
+						viewChanged();
+						return;
+					}
+				}
+
 				hover.reset();
 				clearAndRedraw();
 			}
@@ -326,13 +404,24 @@ public class TimeSelector extends ChainedComposite implements LoginInfoCacheLogi
 			}
 
 			public void loggingMouseExit(MouseEvent e) {
+				// a gesture's GESTURE_END may not reach the canvas once the pointer has left it
+				boolean gestureWasOpen = trackpadGestureBegun;
+				trackpadGestureBegun = false;
+				trackpadScrolling = false;
+
+				if (gestureWasOpen && coordinateTransform.isReady()) {
+					coordinateTransform.gestureEnd();
+					viewChanged();
+					return;
+				}
+
 				hover.reset();
 				clearAndRedraw();
 			}
 
 			public void loggingMouseHover(MouseEvent e) {
-				if (coordinateTransform.isReady()) {
-					findObject.setLocation(e.x, e.y);
+				if (coordinateTransform.isReady() && dragStartX == null) {
+					locateObject(e.x, e.y);
 					hover.setHoverObject();
 					clearAndRedraw();
 				}
@@ -341,17 +430,35 @@ public class TimeSelector extends ChainedComposite implements LoginInfoCacheLogi
 		canvas.addMouseListener(new LoggingMouseAdaptor() {
 			@Override
 			public void loggingMouseDoubleClick(MouseEvent e) {
-				mouseClick(e);
+
 			}
 
 			@Override
 			public void loggingMouseDown(MouseEvent e) {
-				mouseClick(e);
+				if (e.button == 1) {
+					dragStartX = e.x;
+					dragLastX = e.x;
+					dragged = false;
+				}
 			}
 
 			@Override
 			public void loggingMouseUp(MouseEvent e) {
+				if (e.button == 1 && dragStartX != null) {
+					if (!dragged) {
+						mouseClick(e);
+					}
 
+					dragStartX = null;
+					dragged = false;
+				}
+			}
+		});
+
+		canvas.addListener(SWT.MenuDetect, new LoggingAdaptor() {
+			@Override
+			public void loggingHandleEvent(Event event) {
+				raiseSessionMenu(event);
 			}
 		});
 
@@ -361,49 +468,147 @@ public class TimeSelector extends ChainedComposite implements LoginInfoCacheLogi
 
 		UserCache.getInstance().addListener(this);
 		MassSpecCache.getInstance().addListener(this);
-		CorrIntervalCache.getInstance().addListener(this);
-		InputCache.getInstance().addListener(this);
+		TimelineCache.getInstance().addListener(this);
 	}
 
 	@Override
 	protected void handleDispose() {
+		getDisplay().timerExec(-1, loadRunnable);
+
 		UserCache.getInstance().removeListener(this);
 		MassSpecCache.getInstance().removeListener(this);
-		CorrIntervalCache.getInstance().removeListener(this);
-		InputCache.getInstance().removeListener(this);
+		TimelineCache.getInstance().removeListener(this);
+
+		if (hatchPattern != null) {
+			hatchPattern.dispose();
+		}
+
+		if (hatchTile != null) {
+			hatchTile.dispose();
+		}
+
+		if (imageCache != null) {
+			imageCache.dispose();
+		}
 	}
 
-	private void mouseClick(MouseEvent e) {
-		if (!renderableItems.isReady() || renderableItems.getSortedRenderableItems().length < 2) {
+	private void magnify(int aroundX, double magnification) {
+		if (!coordinateTransform.isReady()) {
 			return;
 		}
 
-		findObject.setLocation(e.x, e.y);
-		selection.setSelection(findObject.getReplicateListItem());
+		coordinateTransform.gestureBegin(aroundX);
+		coordinateTransform.gestureMagnify(magnification);
+		coordinateTransform.gestureEnd();
 
-		ReplicateListItem replicateListItem = selection.getReplicateListItem();
-		CorrIntervalListItem corrIntervalListItem = selection.getCorrIntervalListItem();
+		viewChanged();
+	}
+
+	private void viewChanged() {
+		hover.reset();
+		setSlider();
+		scheduleLoad();
+		clearAndRedraw();
+	}
+
+	/**
+	 * Finds nothing where the bucket under the mouse isn't loaded yet.
+	 */
+	private void locateObject(int mouseX, int mouseY) {
+		long date = timeInMinutesToDate(coordinateTransform.pixelXToTimeInMinutes(mouseX));
+
+		if (bucketLoader != null && bucketLoader.isHeld(TimelineBuckets.index(date))) {
+			findObject.setLocation(mouseX, mouseY);
+		} else {
+			findObject.clear();
+		}
+	}
+
+	private void mouseClick(MouseEvent e) {
+		if (!coordinateTransform.isReady()) {
+			return;
+		}
+
+		locateObject(e.x, e.y);
+		selection.setSelection(findObject.getReplicate());
+		publishSelection();
+		clearAndRedraw();
+	}
+
+	/**
+	 * Offers exactly one item: deleting the session nearest the pointer, or else adding one at the
+	 * pointer's time. Nothing is offered near an interval marker.
+	 */
+	private void raiseSessionMenu(Event event) {
+		if (event.detail != SWT.MENU_MOUSE || !coordinateTransform.isReady() || dragStartX != null || !LoginInfoCache.getInstance().getPermissions().isCanEditCorrIntervals()) {
+			return;
+		}
+
+		Point point = canvas.toControl(event.x, event.y);
+		long date = timeInMinutesToDate(coordinateTransform.pixelXToTimeInMinutes(point.x));
+
+		if (bucketLoader == null || !bucketLoader.isHeld(TimelineBuckets.index(date))) {
+			return;
+		}
+
+		findObject.setLocation(point.x, point.y);
+
+		if (findObject.getCorrInterval() != null) {
+			return;
+		}
+
+		final TimelineSession session = findObject.getSession();
+		final int massSpecId = massSpec.getSelectedInteger();
+		TimelineCorrInterval corrInterval = renderableItems.getCorrIntervalForDate(session != null ? session.getValidFrom() : date);
+
+		final Menu menu = new Menu(canvas.getShell(), SWT.POP_UP);
+		MenuItem menuItem = new MenuItem(menu, SWT.PUSH);
+		menuItem.setText(session != null ? Messages.timeSelector_deleteSession : Messages.timeSelector_addSession);
+		menuItem.setEnabled(corrInterval != null && !corrInterval.isSessionsFromRuns());
+		menuItem.addSelectionListener(new LoggingSelectionAdaptor() {
+			@Override
+			public void loggingWidgetSelected(SelectionEvent e) {
+				if (session != null) {
+					CorrIntervalCache.getInstance().sessionDelete(session.getId(), TimeSelector.this);
+				} else {
+					CorrIntervalCache.getInstance().sessionAdd(massSpecId, date, TimeSelector.this);
+				}
+			}
+		});
+		// Disposed later because on some platforms the selection arrives after the menu hides.
+		menu.addListener(SWT.Hide, new LoggingAdaptor() {
+			@Override
+			public void loggingHandleEvent(Event e) {
+				getDisplay().asyncExec(() -> menu.dispose());
+			}
+		});
+
+		menu.setLocation(event.x + MENU_OFFSET_PIXELS, event.y + MENU_OFFSET_PIXELS);
+		menu.setVisible(true);
+	}
+
+	private void publishSelection() {
+		TimelineReplicate replicate = selection.getReplicate();
+		TimelineCorrInterval corrInterval = selection.getCorrInterval();
 
 		HashMap<String,Object> hashmap = new HashMap<String,Object>();
-		hashmap.put(ReplicateAnalysisPart.SELECTION_CORR_INTERVAL_ID, renderableItems.getId(corrIntervalListItem));
-		hashmap.put(ReplicateAnalysisPart.SELECTION_REPLICATE_ID, renderableItems.getId(replicateListItem));
-		hashmap.put(ReplicateAnalysisPart.SELECTION_REPLICATE_IS_A_STANDARD, replicateListItem != null && replicateListItem.getStandardId() != DatabaseConstants.EMPTY_DB_ID);
+		hashmap.put(ReplicateAnalysisPart.SELECTION_CORR_INTERVAL_ID, (corrInterval != null) ? corrInterval.getId() : null);
+		hashmap.put(ReplicateAnalysisPart.SELECTION_REPLICATE_ID, (replicate != null) ? replicate.getId() : null);
+		hashmap.put(ReplicateAnalysisPart.SELECTION_REPLICATE_IS_A_STANDARD, replicate != null && replicate.getStandardId() != DatabaseConstants.EMPTY_DB_ID);
 		propogateSelection(hashmap);
 
-		if (replicateListItem == null) {
+		if (replicate == null) {
 			setSelectionLabel("");
 
 		} else {
 			String newLabel = "";
 
-			for (String string : hover.getDisplayInfo(replicateListItem, null, corrIntervalListItem)) {
+			for (String string : hover.getDisplayInfo(replicate, null, corrInterval, null)) {
 				newLabel += newLabel.isEmpty() ? string : "    " + string; 
 			}
 
 			setSelectionLabel(newLabel);
 		}
-
-		clearAndRedraw();
 	}
 
 	private void setSelectionLabel(String label) {
@@ -414,19 +619,19 @@ public class TimeSelector extends ChainedComposite implements LoginInfoCacheLogi
 	}
 
 	private void setSlider() {
-		if (!coordinateTransform.isReady() || renderableItems.getSortedRenderableItems().length == 0) {
+		if (!coordinateTransform.isReady()) {
 			slider.setValues(0, 0, 99, 100, 0, 0);
 			slider.setEnabled(false);
 			return;
 		}
 
-		int timeInMinutesAtFirstPixel = coordinateTransform.pixelXToTimeInMinutes(0);
-		int timeInMinutesAtLastPixel = coordinateTransform.pixelXToTimeInMinutes(canvas.getSize().x - 1);
+		int timeInMinutesAtFirstPixel = coordinateTransform.pixelXToTimeInMinutes(CoordinateTransform.EDGE_PIXELS);
+		int timeInMinutesAtLastPixel = coordinateTransform.pixelXToTimeInMinutes(canvas.getSize().x - 1 - CoordinateTransform.EDGE_PIXELS);
 
 		int visibleRange = timeInMinutesAtLastPixel - timeInMinutesAtFirstPixel + 1;
 
-		slider.setValues(timeInMinutesAtFirstPixel, renderableItems.getStartTimeInMinutes(), renderableItems.getEndTimeInMinutes(), visibleRange, (int) (visibleRange / 100.0d), visibleRange);
-		slider.setEnabled(true);	
+		slider.setValues(timeInMinutesAtFirstPixel, coordinateTransform.getStartTimeInMinutes(), coordinateTransform.getEndTimeInMinutes(), visibleRange, Math.max(1, (int) (visibleRange / 100.0d)), visibleRange);
+		slider.setEnabled(true);
 	}
 
 	private void clearAndRedraw() {
@@ -442,27 +647,115 @@ public class TimeSelector extends ChainedComposite implements LoginInfoCacheLogi
 		canvas.redraw();
 	}
 
-	private void setTransform() {
-		DateAndObject[] sortedRenderableItems = renderableItems.getSortedRenderableItems();
+	private void scheduleLoad() {
+		getDisplay().timerExec(-1, loadRunnable);
+		getDisplay().timerExec(LOAD_DELAY_MS, loadRunnable);
+	}
 
-		if (sortedRenderableItems.length <= 1) {
-			coordinateTransform.reset();
-			magnifyButton.setEnabled(false);
-			reduceButton.setEnabled(false);
+	private void loadBucketsForView() {
+		if (isDisposed() || bucketLoader == null || bounds == null || !coordinateTransform.isReady()) {
 			return;
 		}
 
-		int firstIndex = (sortedRenderableItems.length <= DEFAULT_NUM_OBJECTS_TO_SHOW) ? 0 : sortedRenderableItems.length - DEFAULT_NUM_OBJECTS_TO_SHOW;
+		long viewStartDate = timeInMinutesToDate(coordinateTransform.pixelXToTimeInMinutes(0));
+		long viewEndDate = timeInMinutesToDate(coordinateTransform.pixelXToTimeInMinutes(canvas.getSize().x - 1));
 
-		int timeInMinutesAtFirstPixel = sortedRenderableItems[firstIndex].getTimeInMinutes();
-		int timeInMinutesAtLastPixel = sortedRenderableItems[sortedRenderableItems.length-1].getTimeInMinutes();
+		bucketLoader.planView(viewStartDate, viewEndDate, bounds.getFirstDateForMassSpec(), bounds.getLastDateForMassSpec());
+		sendBatches();
+	}
 
-		coordinateTransform.initTransform(canvas.getSize().x, renderableItems.getStartTimeInMinutes(), renderableItems.getEndTimeInMinutes(), timeInMinutesAtFirstPixel, timeInMinutesAtLastPixel);
-		magnifyButton.setEnabled(true);
-		reduceButton.setEnabled(true);
+	/**
+	 * A batch the cache already holds is delivered during timelineBucketsGet, which calls back into
+	 * timelineBucketsGetCompleted; sendingBatches stops that callback sending more batches itself.
+	 */
+	private void sendBatches() {
+		sendingBatches = true;
 
-		setSlider();
+		try {
+			BucketLoader.Batch batch;
+
+			while ((batch = bucketLoader.nextBatch()) != null) {
+				int commandId = TimelineCache.getInstance().timelineBucketsGet(bucketLoader.getMassSpecId(), batch.getIndexes(), this);
+				bucketLoader.batchSent(batch, commandId);
+			}
+
+		} finally {
+			sendingBatches = false;
+		}
+	}
+
+	private void bucketsChanged() {
+		renderableItems.setBuckets(bucketLoader.getHeldBuckets());
+
+		if (selection.refresh()) {
+			publishSelection();
+		}
+
+		hover.reset();
 		clearAndRedraw();
+	}
+
+	/**
+	 * Called whenever the bounds or the initial load arrive or change. Sets up the view the first
+	 * time both are present.
+	 */
+	private void boundsOrInitialLoadChanged() {
+		if (bounds == null || initialLoad == null) {
+			return;
+		}
+
+		if (bounds.getFirstDateForMassSpec() == DatabaseConstants.EMPTY_DATE) {
+			coordinateTransform.reset();
+			magnifyButton.setEnabled(false);
+			reduceButton.setEnabled(false);
+			setSlider();
+			clearAndRedraw();
+			return;
+		}
+
+		int[] dataRange = dataRangeInMinutes();
+
+		if (coordinateTransform.isReady()) {
+			coordinateTransform.setDataRange(dataRange[0], dataRange[1]);
+
+		} else {
+			long viewStartDate = initialLoad.getInitialStartDate();
+			long viewEndDate = initialLoad.getInitialEndDate();
+
+			if (viewStartDate == DatabaseConstants.EMPTY_DATE) {
+				viewStartDate = bounds.getFirstDateForMassSpec();
+				viewEndDate = bounds.getLastDateForMassSpec();
+			}
+
+			int viewStart = dateToTimeInMinutes(viewStartDate);
+			int viewEnd = dateToTimeInMinutes(viewEndDate);
+
+			if (viewStart == viewEnd) {
+				viewStart -= MINUTES_PER_DAY;
+				viewEnd += MINUTES_PER_DAY;
+			}
+
+			coordinateTransform.initTransform(canvas.getSize().x, Math.min(dataRange[0], viewStart), Math.max(dataRange[1], viewEnd), viewStart, viewEnd);
+			magnifyButton.setEnabled(true);
+			reduceButton.setEnabled(true);
+		}
+
+		viewChanged();
+	}
+
+	/**
+	 * Data spanning less than a minute gets a day on each side, so there is something to zoom.
+	 */
+	private int[] dataRangeInMinutes() {
+		int start = dateToTimeInMinutes(bounds.getFirstDateForMassSpec());
+		int end = dateToTimeInMinutes(bounds.getLastDateForMassSpec());
+
+		if (start == end) {
+			start -= MINUTES_PER_DAY;
+			end += MINUTES_PER_DAY;
+		}
+
+		return new int[] { start, end };
 	}
 
 	private void paintControl(PaintEvent e) {
@@ -479,12 +772,10 @@ public class TimeSelector extends ChainedComposite implements LoginInfoCacheLogi
 
 			yAxisTypes.setImageParams(gc, canvas.getSize().y);
 
-			if (coordinateTransform.isReady() && renderableItems.getSortedRenderableItems().length != 0) {
-				magnifyButton.setEnabled(true);
-				reduceButton.setEnabled(true);
-
+			if (coordinateTransform.isReady()) {
 				selection.renderSelection(gc, canvas.getSize().x);
-				
+				drawUnloadedRegions(gc);
+
 				int textOffset = 2;
 				String timeZone = LoginInfoCache.getInstance().getPreferences().getTimeZoneId();
 				boolean showTimeZone = LoginInfoCache.getInstance().getPreferences().getShowTimeZone();
@@ -510,46 +801,63 @@ public class TimeSelector extends ChainedComposite implements LoginInfoCacheLogi
 				textX = canvas.getSize().x / 2 - textExtent.x / 2;
 				gc.drawText(timestamp, textX, textY);
 
-				// TODO reduce range with Arrays.binarySearch();
+				DateAndObject[] sortedRenderableItems = renderableItems.getSortedRenderableItems();
+				long firstVisibleDate = timeInMinutesToDate(coordinateTransform.pixelXToTimeInMinutes(-ITEM_MARGIN_PIXELS));
+				int lastVisibleTimeInMinutes = coordinateTransform.pixelXToTimeInMinutes(canvas.getSize().x + ITEM_MARGIN_PIXELS);
+				int index = Arrays.binarySearch(sortedRenderableItems, new DateAndObject(firstVisibleDate, null));
 
-				for (DateAndObject dateAndObject : renderableItems.getSortedRenderableItems()) {
-					Object item = dateAndObject.getObject();
+				if (index < 0) {
+					index = -index - 1;
 
-					if (item instanceof CorrIntervalListItem) {
-						CorrIntervalListItem correctionIntervalListItem = (CorrIntervalListItem) item;
-						int timeInMinutes = dateToTimeInMinutes(correctionIntervalListItem.getDate());
-						int x = coordinateTransform.timeInMinutesToPixelX(timeInMinutes);
+				} else {
+					// binarySearch may land anywhere in a run of equal minutes
+					while (index > 0 && sortedRenderableItems[index - 1].getTimeInMinutes() == sortedRenderableItems[index].getTimeInMinutes()) {
+						index--;
+					}
+				}
 
+				for (; index < sortedRenderableItems.length && sortedRenderableItems[index].getTimeInMinutes() <= lastVisibleTimeInMinutes; index++) {
+					// an interval comes with every bucket it overlaps, so its start can lie in a bucket still loading
+					if (!bucketLoader.isHeld(TimelineBuckets.index(timeInMinutesToDate(sortedRenderableItems[index].getTimeInMinutes())))) {
+						continue;
+					}
+
+					Object item = sortedRenderableItems[index].getObject();
+					int x = coordinateTransform.timeInMinutesToPixelX(sortedRenderableItems[index].getTimeInMinutes());
+
+					if (item instanceof TimelineCorrInterval) {
 						gc.setBackground(ColorCache.getColor(getDisplay(), ColorCache.BLACK));
-						gc.fillPolygon(new int[] { x, yAxisTypes.getCorrIntervalTopY(), x+3, yAxisTypes.getCorrIntervalBaseY(), x-3, yAxisTypes.getCorrIntervalBaseY() });
+						gc.fillPolygon(new int[] { x, yAxisTypes.getCorrIntervalTopY(), x+4, yAxisTypes.getCorrIntervalBaseY(), x-4, yAxisTypes.getCorrIntervalBaseY() });
 
-					} else if (item instanceof ReplicateListItem) {
-						ReplicateListItem replicateListItem = (ReplicateListItem) item;
-						int timeInMinutes = dateToTimeInMinutes(replicateListItem.getDate());
-						int x = coordinateTransform.timeInMinutesToPixelX(timeInMinutes);
-						
-						if (!pointDesignCache.containsKey(replicateListItem.getStandardId())) {
-							pointDesignCache.put(replicateListItem.getStandardId(), null);
-							StandardCache.getInstance().standardGet(replicateListItem.getStandardId(), this);
+					} else if (item instanceof TimelineSession) {
+						gc.setForeground(ColorCache.getColor(getDisplay(), ColorCache.BLACK));
+						gc.setLineWidth(3);
+						gc.setLineStyle(SWT.LINE_DOT);
+						gc.drawLine(x, yAxisTypes.getCorrIntervalTopY(), x, yAxisTypes.getCorrIntervalBaseY());
+						gc.setLineStyle(SWT.LINE_SOLID);
+						gc.setLineWidth(1);
+
+					} else if (item instanceof TimelineReplicate) {
+						TimelineReplicate replicate = (TimelineReplicate) item;
+
+						if (!pointDesignCache.containsKey(replicate.getStandardId())) {
+							pointDesignCache.put(replicate.getStandardId(), null);
+							StandardCache.getInstance().standardGet(replicate.getStandardId(), this);
 						}
 
-						PointDesign pointDesign = pointDesignCache.get(replicateListItem.getStandardId());
+						PointDesign pointDesign = (replicate.isDisabled() ? fadedPointDesignCache : pointDesignCache).get(replicate.getStandardId());
 
 						if (pointDesign != null) {
-							if (replicateListItem.getStandardId() == DatabaseConstants.EMPTY_DB_ID) {
+							if (replicate.getStandardId() == DatabaseConstants.EMPTY_DB_ID) {
 								pointDesign.draw(gc, x, yAxisTypes.getSamplesY(), false);
 							} else {
 								pointDesign.draw(gc, x, yAxisTypes.getStandardsY(), false);
 							}
 						}
 
-					} else if (item instanceof ScanListItem) {
-						ScanListItem scanListItem = (ScanListItem) item;
-						int timeInMinutes = dateToTimeInMinutes(scanListItem.getDate());
-						int x = coordinateTransform.timeInMinutesToPixelX(timeInMinutes);
-
+					} else if (item instanceof TimelineScan) {
 						gc.setBackground(ColorCache.getColor(getDisplay(), ColorCache.BLACK));
-						scanPointDesign.draw(gc, x, yAxisTypes.getScansY(), false);
+						(((TimelineScan) item).isDisabled() ? fadedScanPointDesign : scanPointDesign).draw(gc, x, yAxisTypes.getScansY(), false);
 					}
 				}
 			}
@@ -563,6 +871,44 @@ public class TimeSelector extends ChainedComposite implements LoginInfoCacheLogi
 		}
 
 		e.gc.drawImage(imageCache, 0, 0);
+	}
+
+	/**
+	 * Only the part of each bucket that lies within the mass spec's data is hatched.
+	 */
+	private void drawUnloadedRegions(GC gc) {
+		if (bucketLoader == null || bounds == null || bounds.getFirstDateForMassSpec() == DatabaseConstants.EMPTY_DATE) {
+			return;
+		}
+
+		int canvasSizeX = canvas.getSize().x;
+		long viewStartDate = timeInMinutesToDate(coordinateTransform.pixelXToTimeInMinutes(0));
+		long viewEndDate = timeInMinutesToDate(coordinateTransform.pixelXToTimeInMinutes(canvasSizeX - 1));
+		long firstIndex = TimelineBuckets.index(Math.max(viewStartDate, bounds.getFirstDateForMassSpec()));
+		long lastIndex = TimelineBuckets.index(Math.min(viewEndDate, bounds.getLastDateForMassSpec()));
+
+		if (hatchPattern != null) {
+			gc.setBackgroundPattern(hatchPattern);
+		} else {
+			gc.setBackground(ColorCache.getColor(getDisplay(), ColorCache.GREY));
+		}
+
+		for (long index = firstIndex; index <= lastIndex; index++) {
+			if (bucketLoader.isHeld(index)) {
+				continue;
+			}
+
+			long startDate = Math.max(TimelineBuckets.start(index), bounds.getFirstDateForMassSpec());
+			long endDate = Math.min(TimelineBuckets.end(index), bounds.getLastDateForMassSpec());
+			int startX = Math.max(-1, coordinateTransform.timeInMinutesToPixelX(dateToTimeInMinutes(startDate)));
+			int endX = Math.min(canvasSizeX, coordinateTransform.timeInMinutesToPixelX(dateToTimeInMinutes(endDate)));
+
+			gc.fillRectangle(startX, 0, Math.max(1, endX - startX), yAxisTypes.getCorrIntervalBaseY());
+		}
+
+		if (hatchPattern != null) {
+			gc.setBackgroundPattern(null);
+		}
 	}
 
 	private long timeInMinutesToDate(int timeInMinutes) {
@@ -587,28 +933,106 @@ public class TimeSelector extends ChainedComposite implements LoginInfoCacheLogi
 			return;
 		}
 
+		getDisplay().timerExec(-1, loadRunnable);
+
 		coordinateTransform.reset();
 		renderableItems.reset();
 		hover.reset();
 		selection.reset();
+		publishSelection();
 
-		HashMap<String,Object> selection = new HashMap<String,Object>();
-		selection.put(ReplicateAnalysisPart.SELECTION_CORR_INTERVAL_ID, null);
-		selection.put(ReplicateAnalysisPart.SELECTION_REPLICATE_ID, null);
-		selection.put(ReplicateAnalysisPart.SELECTION_REPLICATE_IS_A_STANDARD, null);
-		propogateSelection(selection);
+		bucketLoader = new BucketLoader(massSpecId);
+		bounds = null;
+		initialLoad = null;
 
-		boolean canEditAllReplicates = LoginInfoCache.getInstance().getPermissions().isCanEditAllReplicates();
-		int userId = canEditAllReplicates ? DatabaseConstants.EMPTY_DB_ID : LoginInfoCache.getInstance().getUser().getId();
-
-		waitingForSampleList = InputCache.getInstance().replicateListGet(this, true, DatabaseConstants.EMPTY_DB_ID, massSpecId, userId);
-		waitingForStandardList = InputCache.getInstance().replicateListGet(this, false, DatabaseConstants.EMPTY_DB_ID, massSpecId, DatabaseConstants.EMPTY_DB_ID);
-		waitingForScanList = InputCache.getInstance().scanListGet(this, massSpecId);
-		waitingForCorrIntervalList = CorrIntervalCache.getInstance().corrIntervalListGet(massSpecId, this);
+		waitingForBounds = TimelineCache.getInstance().timelineBoundsGet(massSpecId, this);
+		waitingForInitialLoad = TimelineCache.getInstance().timelineInitialLoad(massSpecId, this);
 
 		getChainedPart().setCursor();
 		setSlider();
 		clearAndRedraw();
+	}
+
+	@Override
+	public void timelineBucketsGetCompleted(int commandId, TimelineDelivery delivery) {
+		if (bucketLoader == null || delivery.getMassSpecId() != bucketLoader.getMassSpecId()) {
+			return;
+		}
+
+		bucketLoader.delivered(commandId, delivery);
+
+		if (waitingForInitialLoad != Command.UNDEFINED_ID && commandId == waitingForInitialLoad) {
+			waitingForInitialLoad = Command.UNDEFINED_ID;
+			initialLoad = delivery;
+			getChainedPart().setCursor();
+			boundsOrInitialLoadChanged();
+		}
+
+		bucketsChanged();
+
+		if (!sendingBatches) {
+			sendBatches();
+		}
+	}
+
+	@Override
+	public void timelineBucketsGetError(int commandId, String message) {
+		if (waitingForInitialLoad != Command.UNDEFINED_ID && commandId == waitingForInitialLoad) {
+			waitingForInitialLoad = Command.UNDEFINED_ID;
+			getChainedPart().setCursor();
+			getEasotopePart().raiseError(message);
+			return;
+		}
+
+		if (bucketLoader != null && bucketLoader.failed(commandId)) {
+			Log.getInstance().log(Level.INFO, this, "timeline buckets could not be loaded: " + message);
+
+			if (!sendingBatches) {
+				sendBatches();
+			}
+		}
+	}
+
+	@Override
+	public void timelineBucketUpdated(int commandId, TimelineBucket bucket) {
+		if (bucketLoader == null || bucket.getMassSpecId() != bucketLoader.getMassSpecId()) {
+			return;
+		}
+
+		if (bucketLoader.updated(bucket)) {
+			bucketsChanged();
+		}
+	}
+
+	@Override
+	public void timelineBoundsGetCompleted(int commandId, TimelineBounds bounds) {
+		if (bucketLoader == null || bounds.getMassSpecId() != bucketLoader.getMassSpecId()) {
+			return;
+		}
+
+		waitingForBounds = Command.UNDEFINED_ID;
+		this.bounds = bounds;
+		getChainedPart().setCursor();
+		boundsOrInitialLoadChanged();
+	}
+
+	@Override
+	public void timelineBoundsGetError(int commandId, String message) {
+		if (waitingForBounds != Command.UNDEFINED_ID && commandId == waitingForBounds) {
+			waitingForBounds = Command.UNDEFINED_ID;
+			getChainedPart().setCursor();
+			getEasotopePart().raiseError(message);
+		}
+	}
+
+	@Override
+	public void timelineBoundsUpdated(int commandId, TimelineBounds bounds) {
+		if (bucketLoader == null || this.bounds == null || bounds.getMassSpecId() != bucketLoader.getMassSpecId()) {
+			return;
+		}
+
+		this.bounds = bounds;
+		boundsOrInitialLoadChanged();
 	}
 
 	@Override
@@ -637,174 +1061,19 @@ public class TimeSelector extends ChainedComposite implements LoginInfoCacheLogi
 	}
 
 	@Override
-	public void corrIntervalListGetCompleted(int commandId, CorrIntervalList corrIntervalList) {
-		if (commandId == Command.UNDEFINED_ID || commandId == waitingForCorrIntervalList) {
-			waitingForCorrIntervalList = Command.UNDEFINED_ID;
-			getChainedPart().setCursor();
-
-			renderableItems.setCorrIntervalList(corrIntervalList);
-			setTransform();
-		}
-	}
-
-	@Override
-	public void corrIntervalListUpdated(int commandId, CorrIntervalList corrIntervalList) {
-		if (waitingForCorrIntervalList == Command.UNDEFINED_ID) {
-			renderableItems.setCorrIntervalList(corrIntervalList);
-
-			if (coordinateTransform.isReady()) {
-				coordinateTransform.updateDataRange(renderableItems.getStartTimeInMinutes(), renderableItems.getEndTimeInMinutes());
-
-				selection.updateReplicateListItem();
-				HashMap<String,Object> hashmap = new HashMap<String,Object>();
-				hashmap.put(ReplicateAnalysisPart.SELECTION_CORR_INTERVAL_ID, renderableItems.getId(selection.getCorrIntervalListItem()));
-				hashmap.put(ReplicateAnalysisPart.SELECTION_REPLICATE_ID, renderableItems.getId(selection.getReplicateListItem()));
-				hashmap.put(ReplicateAnalysisPart.SELECTION_REPLICATE_IS_A_STANDARD, selection.getReplicateListItem() != null && selection.getReplicateListItem().getStandardId() != DatabaseConstants.EMPTY_DB_ID);
-				propogateSelection(hashmap);
-
-				hover.reset();
-				setSlider();
-				clearAndRedraw();
-			}
-		}
-	}
-
-	@Override
-	public void corrIntervalListGetError(int commandId, String message) {
-		if (commandId == Command.UNDEFINED_ID || commandId == waitingForCorrIntervalList) {
-			waitingForCorrIntervalList = Command.UNDEFINED_ID;
-			getChainedPart().setCursor();
-
-			getEasotopePart().raiseError(message);
-		}
-	}
-
-	@Override
-	public void scanListGetCompleted(int commandId, ScanList scanList) {
-		if (commandId == Command.UNDEFINED_ID || commandId == waitingForScanList) {
-			waitingForScanList = Command.UNDEFINED_ID;
-			getChainedPart().setCursor();
-
-			renderableItems.setScanList(scanList);
-			setTransform();
-		}
-	}
-
-	@Override
-	public void scanListUpdated(int commandId, ScanList scanList) {
-		if (waitingForScanList == Command.UNDEFINED_ID) {
-			renderableItems.setScanList(scanList);
-
-			if (coordinateTransform.isReady()) {
-				coordinateTransform.updateDataRange(renderableItems.getStartTimeInMinutes(), renderableItems.getEndTimeInMinutes());
-				hover.reset();
-				setSlider();
-				clearAndRedraw();
-			}
-		}
-	}
-
-	@Override
-	public void scanListGetError(int commandId, String message) {
-		if (commandId == Command.UNDEFINED_ID || commandId == waitingForScanList) {
-			waitingForScanList = Command.UNDEFINED_ID;
-			getChainedPart().setCursor();
-			
-			getEasotopePart().raiseError(message);
-		}
-	}
-
-	@Override
-	public void replicateListGetCompleted(int commandId, ReplicateList replicateList) {
-		if (replicateList.isGetSamples()) {
-			if (commandId == Command.UNDEFINED_ID || commandId == waitingForSampleList) {
-				renderableItems.setSampleList(replicateList);
-				waitingForSampleList = Command.UNDEFINED_ID;
-				setTransform();
-			}
-		} else {
-			if (commandId == Command.UNDEFINED_ID || commandId == waitingForStandardList) {
-				renderableItems.setStandardList(replicateList);
-				waitingForStandardList = Command.UNDEFINED_ID;
-				setTransform();
-			}
-		}
-
-		getChainedPart().setCursor();
-	}
-
-	@Override
-	public void replicateListUpdated(int commandId, ReplicateList replicateList) {
-		int massSpecId = massSpec.getSelectedInteger();
-		boolean canEditAllReplicates = LoginInfoCache.getInstance().getPermissions().isCanEditAllReplicates();
-		int userId = canEditAllReplicates ? DatabaseConstants.EMPTY_DB_ID : LoginInfoCache.getInstance().getUser().getId();
-
-		if (replicateList.isGetSamples() && replicateList.getSampleId() == DatabaseConstants.EMPTY_DB_ID && replicateList.getMassSpecId() == massSpecId && replicateList.getUserId() == userId) {
-			renderableItems.setSampleList(replicateList);
-
-			if (coordinateTransform.isReady()) {
-				coordinateTransform.updateDataRange(renderableItems.getStartTimeInMinutes(), renderableItems.getEndTimeInMinutes());
-
-				selection.updateReplicateListItem();
-				HashMap<String,Object> hashmap = new HashMap<String,Object>();
-				hashmap.put(ReplicateAnalysisPart.SELECTION_CORR_INTERVAL_ID, renderableItems.getId(selection.getCorrIntervalListItem()));
-				hashmap.put(ReplicateAnalysisPart.SELECTION_REPLICATE_ID, renderableItems.getId(selection.getReplicateListItem()));
-				hashmap.put(ReplicateAnalysisPart.SELECTION_REPLICATE_IS_A_STANDARD, selection.getReplicateListItem() != null && selection.getReplicateListItem().getStandardId() != DatabaseConstants.EMPTY_DB_ID);
-				propogateSelection(hashmap);
-
-				hover.reset();
-				setSlider();
-				clearAndRedraw();
-			}
-		}
-
-		if (!replicateList.isGetSamples() && replicateList.getSampleId() == DatabaseConstants.EMPTY_DB_ID && replicateList.getMassSpecId() == massSpecId && replicateList.getUserId() == DatabaseConstants.EMPTY_DB_ID) {
-			renderableItems.setStandardList(replicateList);
-
-			if (coordinateTransform.isReady()) {
-				coordinateTransform.updateDataRange(renderableItems.getStartTimeInMinutes(), renderableItems.getEndTimeInMinutes());
-
-				selection.updateReplicateListItem();
-				HashMap<String,Object> hashmap = new HashMap<String,Object>();
-				hashmap.put(ReplicateAnalysisPart.SELECTION_CORR_INTERVAL_ID, renderableItems.getId(selection.getCorrIntervalListItem()));
-				hashmap.put(ReplicateAnalysisPart.SELECTION_REPLICATE_ID, renderableItems.getId(selection.getReplicateListItem()));
-				hashmap.put(ReplicateAnalysisPart.SELECTION_REPLICATE_IS_A_STANDARD, selection.getReplicateListItem() != null && selection.getReplicateListItem().getStandardId() != DatabaseConstants.EMPTY_DB_ID);
-				propogateSelection(hashmap);
-
-				hover.reset();
-				setSlider();
-				clearAndRedraw();
-			}
-		}
-	}
-
-	@Override
-	public void replicateListGetError(int commandId, String message) {
-		if (commandId == Command.UNDEFINED_ID || commandId == waitingForSampleList || commandId == waitingForStandardList) {
-			getEasotopePart().raiseError(message);
-		}
-
-		if (commandId == waitingForSampleList) {
-			waitingForSampleList = Command.UNDEFINED_ID;
-		}
-
-		if (commandId == waitingForStandardList) {
-			waitingForStandardList = Command.UNDEFINED_ID;
-		}
-		
-		getChainedPart().setCursor();
-	}
-
-	@Override
 	public void standardGetCompleted(int commandId, final Standard standard) {
-		pointDesignCache.put(standard.getId(), new PointDesign(getDisplay(), standard.getColorId(), PointStyle.values()[standard.getShapeId()]));
-		hover.setStandardName(standard.getId(), standard.getName());
-		clearAndRedraw();
+		setStandard(standard);
 	}
 
 	@Override
 	public void standardUpdated(int commandId, final Standard standard) {
-		pointDesignCache.put(standard.getId(), new PointDesign(getDisplay(), standard.getColorId(), PointStyle.values()[standard.getShapeId()]));
+		setStandard(standard);
+	}
+
+	private void setStandard(Standard standard) {
+		PointStyle pointStyle = PointStyle.values()[standard.getShapeId()];
+		pointDesignCache.put(standard.getId(), new PointDesign(getDisplay(), standard.getColorId(), pointStyle));
+		fadedPointDesignCache.put(standard.getId(), new PointDesign(getDisplay(), ColorCache.getFadedColorFromPalette(getDisplay(), standard.getColorId()), pointStyle));
 		hover.setStandardName(standard.getId(), standard.getName());
 		clearAndRedraw();
 	}
@@ -834,12 +1103,14 @@ public class TimeSelector extends ChainedComposite implements LoginInfoCacheLogi
 		return !isDisposed();
 	}
 
+	/**
+	 * Background bucket loads don't count, so the cursor doesn't flicker while panning.
+	 */
 	@Override
 	public boolean isWaiting() {
 		return waitingForMassSpecList != Command.UNDEFINED_ID
-				|| waitingForSampleList != Command.UNDEFINED_ID
-				|| waitingForStandardList != Command.UNDEFINED_ID
-				|| waitingForCorrIntervalList != Command.UNDEFINED_ID;
+				|| waitingForBounds != Command.UNDEFINED_ID
+				|| waitingForInitialLoad != Command.UNDEFINED_ID;
 	}
 
 	@Override
@@ -873,6 +1144,26 @@ public class TimeSelector extends ChainedComposite implements LoginInfoCacheLogi
 	@Override
 	protected void receiveSelection() {
 		// ignore
+	}
+
+	@Override
+	public void sessionAddCompleted(int commandId) {
+		// the resulting SessionsUpdated event reloads the affected buckets
+	}
+
+	@Override
+	public void sessionAddError(int commandId, String message) {
+		getChainedPart().raiseError(message);
+	}
+
+	@Override
+	public void sessionDeleteCompleted(int commandId) {
+		// the resulting SessionsUpdated event reloads the affected buckets
+	}
+
+	@Override
+	public void sessionDeleteError(int commandId, String message) {
+		getChainedPart().raiseError(message);
 	}
 
 	@Override

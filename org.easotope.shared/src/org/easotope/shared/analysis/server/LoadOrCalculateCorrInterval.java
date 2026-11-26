@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -46,7 +46,7 @@ import org.easotope.shared.analysis.execute.calculator.AllStandardsCalculator;
 import org.easotope.shared.analysis.execute.calculator.AnalysisConstants;
 import org.easotope.shared.analysis.tables.CorrIntervalError;
 import org.easotope.shared.analysis.tables.CorrIntervalScratchPad;
-import org.easotope.shared.analysis.tables.CorrIntervalV1;
+import org.easotope.shared.analysis.tables.CorrIntervalV2;
 import org.easotope.shared.analysis.tables.RepAnalysis;
 import org.easotope.shared.analysis.tables.RepStep;
 import org.easotope.shared.analysis.tables.RepStepParams;
@@ -58,11 +58,10 @@ import org.easotope.shared.core.scratchpad.Pad;
 import org.easotope.shared.core.scratchpad.ReplicatePad;
 import org.easotope.shared.core.scratchpad.ReplicatePad.ReplicateType;
 import org.easotope.shared.core.scratchpad.ScratchPad;
-import org.easotope.shared.rawdata.Acquisition;
+import org.easotope.shared.rawdata.InitialRepPadStore;
 import org.easotope.shared.rawdata.InputParameter;
 import org.easotope.shared.rawdata.InputParameterType;
-import org.easotope.shared.rawdata.RawDataHelper;
-import org.easotope.shared.rawdata.tables.ReplicateV1;
+import org.easotope.shared.rawdata.tables.ReplicateV2;
 import org.easotope.shared.rawdata.tables.ScanV3;
 
 import com.j256.ormlite.dao.Dao;
@@ -195,10 +194,10 @@ public class LoadOrCalculateCorrInterval {
 		corrIntervalScratchPad = null;
 		corrIntervalErrors = new ArrayList<CorrIntervalError>();
 
-		CorrIntervalV1 corrInterval = null;
+		CorrIntervalV2 corrInterval = null;
 
 		try {
-			Dao<CorrIntervalV1,Integer> corrIntervalDao = DaoManager.createDao(connectionSource, CorrIntervalV1.class);
+			Dao<CorrIntervalV2,Integer> corrIntervalDao = DaoManager.createDao(connectionSource, CorrIntervalV2.class);
 			corrInterval = corrIntervalDao.queryForId(corrIntervalId);
 
 		} catch (SQLException e) {
@@ -269,7 +268,7 @@ public class LoadOrCalculateCorrInterval {
 
 		} else {
 			for (CalculationError calculationError : allStandardsCalculator.getErrors()) {
-				ReplicateV1 replicate = (ReplicateV1) calculationError.getPad().getVolatileData(AnalysisConstants.VOLATILE_DATA_REPLICATE);
+				ReplicateV2 replicate = (ReplicateV2) calculationError.getPad().getVolatileData(AnalysisConstants.VOLATILE_DATA_REPLICATE);
 
 				CorrIntervalError corrIntervalError = new CorrIntervalError();
 				corrIntervalError.setCorrIntervalId(corrIntervalId);
@@ -306,30 +305,29 @@ public class LoadOrCalculateCorrInterval {
 		}
 	}
 
-	private void readStandards(CorrIntervalV1 corrInterval, CorrIntervalScratchPad coreIntervalScratchPad) {
+	private void readStandards(CorrIntervalV2 corrInterval, CorrIntervalScratchPad coreIntervalScratchPad) {
 		try {
-			Dao<ReplicateV1,Integer> replicateDao = DaoManager.createDao(connectionSource, ReplicateV1.class);
-			QueryBuilder<ReplicateV1,Integer> queryBuilder = replicateDao.queryBuilder();
+			Dao<ReplicateV2,Integer> replicateDao = DaoManager.createDao(connectionSource, ReplicateV2.class);
+			QueryBuilder<ReplicateV2,Integer> queryBuilder = replicateDao.queryBuilder();
 
-			Where<ReplicateV1,Integer> where = queryBuilder.where();
-			where = where.eq(ReplicateV1.MASSSPECID_FIELD_NAME, corrInterval.getMassSpecId());
+			Where<ReplicateV2,Integer> where = queryBuilder.where();
+			where = where.eq(ReplicateV2.MASSSPECID_FIELD_NAME, corrInterval.getMassSpecId());
 			where = where.and();
-			where = where.ne(ReplicateV1.STANDARDID_FIELD_NAME, DatabaseConstants.EMPTY_DB_ID);
+			where = where.ne(ReplicateV2.STANDARDID_FIELD_NAME, DatabaseConstants.EMPTY_DB_ID);
 			where = where.and();
-			where = where.ge(ReplicateV1.DATE_FIELD_NAME, corrInterval.getValidFrom());
+			where = where.ge(ReplicateV2.DATE_FIELD_NAME, corrInterval.getValidFrom());
 
 			if (corrInterval.getValidUntil() != DatabaseConstants.MAX_DATE) {
 				where = where.and();
-				where = where.lt(ReplicateV1.DATE_FIELD_NAME, corrInterval.getValidUntil());
+				where = where.le(ReplicateV2.DATE_FIELD_NAME, corrInterval.getValidUntil());
 			}
 
-			PreparedQuery<ReplicateV1> preparedQuery = queryBuilder.prepare();
-			List<ReplicateV1> results = replicateDao.query(preparedQuery);
+			PreparedQuery<ReplicateV2> preparedQuery = queryBuilder.prepare();
+			List<ReplicateV2> results = replicateDao.query(preparedQuery);
 
-			for (ReplicateV1 replicate : results) {
+			for (ReplicateV2 replicate : results) {
 				try {
-					List<Acquisition> acquisitions = GetFromDb.getAcquisitions(connectionSource, replicate.getId());
-					int replicateNumber = RawDataHelper.addReplicateToScratchPad(coreIntervalScratchPad.getScratchPad(), replicate, acquisitions);
+					int replicateNumber = InitialRepPadStore.addReplicateToScratchPad(connectionSource, coreIntervalScratchPad.getScratchPad(), replicate);
 					coreIntervalScratchPad.getScratchPad().getChild(replicateNumber).setVolatileData(AnalysisConstants.VOLATILE_DATA_REPLICATE, replicate);
 
 				} catch (Exception e) {
@@ -346,7 +344,7 @@ public class LoadOrCalculateCorrInterval {
 		}
 	}
 
-	private void readScans(CorrIntervalV1 corrInterval, CorrIntervalScratchPad coreIntervalScratchPad) {
+	private void readScans(CorrIntervalV2 corrInterval, CorrIntervalScratchPad coreIntervalScratchPad) {
 		try {
 			Dao<ScanV3,Integer> scanDao = DaoManager.createDao(connectionSource, ScanV3.class);
 			QueryBuilder<ScanV3,Integer> queryBuilder = scanDao.queryBuilder();
@@ -358,7 +356,7 @@ public class LoadOrCalculateCorrInterval {
 
 			if (corrInterval.getValidUntil() != DatabaseConstants.MAX_DATE) {
 				where = where.and();
-				where = where.lt(ReplicateV1.DATE_FIELD_NAME, corrInterval.getValidUntil());
+				where = where.le(ScanV3.DATE_FIELD_NAME, corrInterval.getValidUntil());
 			}
 
 			PreparedQuery<ScanV3> preparedQuery = queryBuilder.prepare();

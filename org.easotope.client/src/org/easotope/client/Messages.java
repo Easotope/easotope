@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -332,6 +332,14 @@ public class Messages extends NLS {
 	public static String massSpecCorrIntervalComposite_copyDataAnalyses;
 	public static String massSpecCorrIntervalComposite_defaultDataAnalyses;
 	public static String massSpecCorrIntervalComposite_dataAnalysisTip;
+	public static String massSpecCorrIntervalComposite_sessionsFromRunsLabel;
+	public static String massSpecCorrIntervalComposite_sessionsLabel;
+	public static String massSpecCorrIntervalComposite_addSessionButton;
+	public static String massSpecCorrIntervalComposite_deleteSessionButton;
+	public static String massSpecCorrIntervalComposite_sessionTooEarly;
+	public static String massSpecCorrIntervalComposite_sessionTooLate;
+	public static String massSpecCorrIntervalComposite_sessionExists;
+	public static String massSpecCorrIntervalComposite_doYouReallyWantTo;
 
     public static String sampleType_sampleTypeSelectCompositeLabel;
     public static String sampleType_acidTempSelectCompositeLabel;
@@ -445,6 +453,7 @@ public class Messages extends NLS {
 	public static String replicateComposite_acidTempEmpty;
 	public static String replicateComposite_replicateDisabled;
 	public static String replicateComposite_descriptionLabel;
+	public static String replicateComposite_runLabel;
 	public static String replicateComposite_newId;
     public static String replicateComposite_saveToFile;
     public static String replicateComposite_errorSavingFile;
@@ -555,6 +564,8 @@ public class Messages extends NLS {
 	public static String pointGraph_saveToFile;
 
 	public static String timeSelector_addCorrInterval;
+	public static String timeSelector_addSession;
+	public static String timeSelector_deleteSession;
 	public static String timeSelector_magnify;
 	public static String timeSelector_shrink;
 
@@ -569,11 +580,13 @@ public class Messages extends NLS {
 	public static String corrIntervalComposite_dataAnalysisLabel;
 
 	public static String hover_corrIntervalTitle;
+	public static String hover_sessionTitle;
 	public static String hover_user;
 	public static String hover_time;
 	public static String hover_sample;
 	public static String hover_standard;
 	public static String hover_scanTitle;
+	public static String hover_disabled;
 
 	public static String repStepSelector_title;
 
@@ -639,6 +652,8 @@ public class Messages extends NLS {
 	public static String tabOffsetsComposite_stderr;
 	public static String tabOffsetsComposite_limitTo;
 	public static String tabOffsetsComposite_run;
+	public static String tabOffsetsComposite_all;
+	public static String tabOffsetsComposite_noRun;
 
 	public static String repTabIoComposite_inputsLabel;
 	public static String repTabIoComposite_outputsLabel;

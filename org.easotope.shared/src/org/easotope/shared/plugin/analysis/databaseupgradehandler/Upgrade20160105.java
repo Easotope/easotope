@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -31,12 +31,12 @@ import org.easotope.framework.core.logging.Log;
 import org.easotope.framework.core.logging.Log.Level;
 import org.easotope.framework.dbcore.tables.RawFile;
 import org.easotope.framework.dbcore.util.RawFileManager;
-import org.easotope.shared.analysis.tables.CorrIntervalV1;
+import org.easotope.shared.analysis.tables.old.CorrIntervalV1;
 import org.easotope.shared.analysis.tables.old.CorrIntervalV0;
 import org.easotope.shared.rawdata.compute.ComputeAcquisitionParsed;
 import org.easotope.shared.rawdata.compute.ComputeScanFileParsed;
 import org.easotope.shared.rawdata.tables.AcquisitionParsedV2;
-import org.easotope.shared.rawdata.tables.ReplicateV1;
+import org.easotope.shared.rawdata.tables.old.ReplicateV1;
 import org.easotope.shared.rawdata.tables.ScanFileParsedV2;
 import org.easotope.shared.rawdata.tables.old.AcquisitionInput;
 import org.easotope.shared.rawdata.tables.old.AcquisitionParsedV0;

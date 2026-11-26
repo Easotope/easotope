@@ -12,14 +12,6 @@
 		<artifactId>parent</artifactId>
 	</parent>
 
-	<repositories>
-		<repository>
-			<id>eclipse-indigo</id>
-			<url>https://download.eclipse.org/eclipse/updates/4.28</url>
-			<layout>p2</layout>
-		</repository>
-	</repositories>
-
 	<build>
 		<plugins>
 			<plugin>

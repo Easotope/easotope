@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -42,6 +42,7 @@ import org.easotope.client.handler.QuitHandler;
 import org.easotope.client.util.Sleak;
 import org.easotope.client.versioninfo.VersionInfo;
 import org.easotope.client.wizard.database.DatabaseWizard;
+import org.easotope.client.wizard.database.DatabaseWizardDialog;
 import org.easotope.framework.commands.Command;
 import org.easotope.framework.core.global.OptionsInfo;
 import org.easotope.framework.core.logging.Log;
@@ -142,7 +143,7 @@ public class LifeCycleManager implements ProcessorListener, LoginInfoCacheLoginI
 		String dbType = ApplicationPreferences.get(Key.DbType);
 
 		if (dbType == null || dbType.isEmpty()) {
-			WizardDialog wizardDialog = new WizardDialog(null, new DatabaseWizard(true));
+			WizardDialog wizardDialog = new DatabaseWizardDialog(null, new DatabaseWizard(true));
 			if (wizardDialog.open() == Window.CANCEL) {
 				// No workbench exists at this point so just bail.
 				System.exit(0);
@@ -187,7 +188,7 @@ public class LifeCycleManager implements ProcessorListener, LoginInfoCacheLoginI
 					break;
 
 				case NEW_DB:
-					new WizardDialog(null, new DatabaseWizard(false)).open();
+					new DatabaseWizardDialog(null, new DatabaseWizard(false)).open();
 			}
 		}
 

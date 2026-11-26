@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -95,8 +95,12 @@ public class ColorCache {
 	}
 
 	public static Color getFadedColorFromPalette(Device device, int index) {
-		int[] originalColor = standardPalette[index % ColorCache.getNumberOfColorsInPalette()];
-		return getColor(device, (originalColor[0] + (255*3)) / 4, (originalColor[1] + (255*3)) / 4, (originalColor[2] + (255*3)) / 4);
+		return getFadedColor(device, standardPalette[index % ColorCache.getNumberOfColorsInPalette()]);
+	}
+
+	/** Blends each channel 1:3 with white, the look used for disabled items. */
+	public static Color getFadedColor(Device device, int[] color) {
+		return getColor(device, (color[0] + (255*3)) / 4, (color[1] + (255*3)) / 4, (color[2] + (255*3)) / 4);
 	}
 
 	public static Color getColor(Device device, int[] color) {

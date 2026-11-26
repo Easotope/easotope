@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -41,7 +41,7 @@ import org.easotope.shared.analysis.execute.dependency.DependencyManager;
 import org.easotope.shared.analysis.execute.dependency.DependencyPlugin;
 import org.easotope.shared.core.NumericValue;
 import org.easotope.shared.core.cache.AbstractCache;
-import org.easotope.shared.rawdata.tables.ReplicateV1;
+import org.easotope.shared.rawdata.tables.ReplicateV2;
 
 public class RefGasPlugin extends DependencyPlugin {
 	private RefGas refGas = null;
@@ -86,7 +86,7 @@ public class RefGasPlugin extends DependencyPlugin {
 	@Override
 	public int receivedObject(DependencyManager dependencyManager, Object object) {
 		if (object instanceof RefGasList) {
-			ReplicateV1 replicate = dependencyManager.getReplicate();
+			ReplicateV2 replicate = dependencyManager.getReplicate();
 			RefGasList refGasList = (RefGasList) object;
 
 			ArrayList<ValidFromAndId> list = new ArrayList<ValidFromAndId>();
@@ -126,7 +126,7 @@ public class RefGasPlugin extends DependencyPlugin {
 
 	@Override
 	public boolean verifyCurrentObject(DependencyManager dependencyManager) {
-		ReplicateV1 replicate = dependencyManager.getReplicate();
+		ReplicateV2 replicate = dependencyManager.getReplicate();
 		return refGas != null && refGas.getMassSpecId() == replicate.getMassSpecId() && refGas.validForTime(replicate.getDate());
 	}
 

@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -185,7 +185,7 @@ public class Server implements IApplication, ProcessorListener, LogTerminateList
 
 	@Override
 	public void processorStatusChanged(Processor processor) {
-		if (!processor.isConnected() && !processor.isPaused()) {
+		if (!processor.isConnected() && !processor.isPaused() && processor.getUpgradeMessage() == null) {
 			Log.getInstance().log(Level.INFO, Server.class, Messages.server_processorStopped);
 	
 			if (serverSocket != null) {

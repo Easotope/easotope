@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -45,6 +45,7 @@ import org.easotope.client.core.widgets.NumericValueListListener;
 import org.easotope.client.core.widgets.SortedCombo;
 import org.easotope.client.core.widgets.VTableCombo;
 import org.easotope.client.core.widgets.VText;
+import org.easotope.framework.dbcore.DatabaseConstants;
 import org.easotope.shared.admin.IsotopicScale;
 import org.easotope.shared.admin.StandardParameter;
 import org.easotope.shared.admin.cache.sampletype.SampleTypeCache;
@@ -222,7 +223,7 @@ public class StandardComposite extends EditorComposite implements SampleTypeCach
 		gridData.grabExcessHorizontalSpace = true;
 		gridData.heightHint = GuiConstants.MULTI_LINE_INPUT_HEIGHT;
 		description.setLayoutData(gridData);
-		description.setTextLimit(GuiConstants.LONG_TEXT_INPUT_LIMIT);
+		description.setTextLimit(DatabaseConstants.MAX_STRING_LENGTH);
 		description.addListener(SWT.KeyUp, new LoggingAdaptor() {
 			@Override
 			public void loggingHandleEvent(Event event) {

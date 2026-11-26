@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -35,12 +35,14 @@ public class CorrIntervalListItem {
 	private int[] selectedDataAnalysis;
 	private int batchDelimiter;
 	private Integer[] channelToMzX10;
+	private boolean sessionsFromRuns;
 
-	public CorrIntervalListItem(long date, int[] selectedDataAnalysis, int batchDelimiter, Integer[] channelToMzX10) {
+	public CorrIntervalListItem(long date, int[] selectedDataAnalysis, int batchDelimiter, Integer[] channelToMzX10, boolean sessionsFromRuns) {
 		this.date = date;
 		this.selectedDataAnalysis = selectedDataAnalysis;
 		this.batchDelimiter = batchDelimiter;
 		this.channelToMzX10 = channelToMzX10;
+		this.sessionsFromRuns = sessionsFromRuns;
 	}
 
 	public long getDate() {
@@ -57,6 +59,10 @@ public class CorrIntervalListItem {
 
 	public Integer[] getChannelToMZX10() {
 		return channelToMzX10;
+	}
+
+	public boolean isSessionsFromRuns() {
+		return sessionsFromRuns;
 	}
 
 	@Override

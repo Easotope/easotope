@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -42,7 +42,7 @@ public class YAxisTypes {
 	public void setImageParams(GC gc, int canvasSizeY) {
 		textTopY = canvasSizeY - gc.getFontMetrics().getHeight() - 1;
 		corrIntervalBaseY = textTopY - 8;
-		corrIntervalTopY = corrIntervalBaseY - 12;
+		corrIntervalTopY = corrIntervalBaseY - 14;
 		samplesY = (int) Math.round(corrIntervalTopY * 0.25);
 		standardsY = (int) Math.round(corrIntervalTopY * 0.50);
 		scansY = (int) Math.round(corrIntervalTopY * 0.75);

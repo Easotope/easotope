@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -37,6 +37,9 @@ public class Accumulator {
 	private String property;
 	private boolean isRecursive;
 	private double[] frozenValues;
+	private double[] computedValues;
+	private long computedModificationCount;
+	private double computedConfidenceLevel;
 
 	Accumulator(Pad owningPad, String property, boolean isRecursive) {
 		this.owningPad = owningPad;
@@ -74,11 +77,19 @@ public class Accumulator {
 			}
 		}
 
-		Statistics statistics = new Statistics();
-		addChildPadsToStatistics(owningPad.children, statistics);
-
 		double confidenceLevel = OptionsInfo.getInstance().getOptions().getConfidenceLevel();
-		return new double[] { statistics.getMean(), statistics.getStandardDeviationSample(), statistics.getStandardErrorSample(), statistics.getConfidenceIntervalSample(confidenceLevel) };
+		long modificationCount = owningPad.getModificationCount();
+
+		if (computedValues == null || computedModificationCount != modificationCount || computedConfidenceLevel != confidenceLevel) {
+			Statistics statistics = new Statistics();
+			addChildPadsToStatistics(owningPad.children, statistics);
+
+			computedValues = new double[] { statistics.getMean(), statistics.getStandardDeviationSample(), statistics.getStandardErrorSample(), statistics.getConfidenceIntervalSample(confidenceLevel) };
+			computedModificationCount = modificationCount;
+			computedConfidenceLevel = confidenceLevel;
+		}
+
+		return computedValues.clone();
 	}
 
 	private void addChildPadsToStatistics(ArrayList<Pad> children, Statistics statistics) {

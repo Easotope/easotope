@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -28,10 +28,16 @@
 package org.easotope.shared.math;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 
 import org.apache.commons.math3.distribution.TDistribution;
 
 public class Statistics {
+	// Constructing a TDistribution dominates the cost of a confidence interval. Per thread, so
+	// calculation threads share no mutable state. Never cleared, but bounded: keys are the confidence
+	// level's probability (one per level used) and degrees of freedom (child counts of a pad, small).
+	private static final ThreadLocal<HashMap<Double,HashMap<Integer,Double>>> criticalValues = ThreadLocal.withInitial(HashMap::new);
+
 	private ArrayList<Double> numbers = new ArrayList<Double>();
 
 	public void addNumber(double number) {
@@ -95,8 +101,9 @@ public class Statistics {
 			return Double.NaN;
 		}
         
-        TDistribution tDist = new TDistribution(getSampleSize() - 1);
-        double critVal = tDist.inverseCumulativeProbability(probability);
+        double critVal = criticalValues.get()
+            .computeIfAbsent(probability, p -> new HashMap<Integer,Double>())
+            .computeIfAbsent(getSampleSize() - 1, degreesOfFreedom -> new TDistribution(degreesOfFreedom).inverseCumulativeProbability(probability));
         return critVal * getStandardErrorSample();
 	}
 

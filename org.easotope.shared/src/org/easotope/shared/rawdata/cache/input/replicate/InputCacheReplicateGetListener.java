@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -32,11 +32,11 @@ import java.util.ArrayList;
 import org.easotope.shared.admin.tables.SampleType;
 import org.easotope.shared.core.cache.CacheListener;
 import org.easotope.shared.rawdata.Acquisition;
-import org.easotope.shared.rawdata.tables.ReplicateV1;
+import org.easotope.shared.rawdata.tables.ReplicateV2;
 
 public interface InputCacheReplicateGetListener extends CacheListener {
-	public void replicateGetCompleted(int commandId, ReplicateV1 replicate, ArrayList<Acquisition> acquisitions, Integer projectId, SampleType sampleType);
+	public void replicateGetCompleted(int commandId, ReplicateV2 replicate, ArrayList<Acquisition> acquisitions, Integer projectId, SampleType sampleType);
 	public void replicateGetError(int commandId, String message);
-	public void replicateUpdated(int commandId, ReplicateV1 replicate, ArrayList<Acquisition> acquisitions, Integer projectId, SampleType sampleType);
+	public void replicateUpdated(int commandId, ReplicateV2 replicate, ArrayList<Acquisition> acquisitions, Integer projectId, SampleType sampleType);
 	public void replicateDeleted(int replicateId);
 }

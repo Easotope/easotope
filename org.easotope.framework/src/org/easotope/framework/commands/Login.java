@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -70,6 +70,10 @@ public class Login extends Command implements CommandThatSetsAuthenticationObjec
 
 	@Override
 	public void execute(ConnectionSource connectionSource, RawFileManager rawFileManager, Hashtable<String,Object> authenticationObjects) throws Exception {
+		// this field is also a result sent back to the client, so the client controls its incoming
+		// value; clear it here so a forged user can never survive a failed authentication
+		user = null;
+
 		Dao<Version,Integer> versionDao = DaoManager.createDao(connectionSource, Version.class);
 
 		if (!versionDao.isTableExists()) {

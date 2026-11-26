@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -60,7 +60,7 @@ import org.easotope.shared.rawdata.compute.ComputeAcquisitionParsed;
 import org.easotope.shared.rawdata.tables.AcquisitionInputV0;
 import org.easotope.shared.rawdata.tables.AcquisitionParsedV2;
 import org.easotope.shared.rawdata.tables.AcquisitionParsedV2.DataFormat;
-import org.easotope.shared.rawdata.tables.ReplicateV1;
+import org.easotope.shared.rawdata.tables.ReplicateV2;
 import org.eclipse.jface.dialogs.MessageDialog;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.custom.StackLayout;
@@ -115,7 +115,7 @@ public class AcquisitionsWidget extends EasotopeComposite {
 	private final String TABLE_EDITORS = "TABLE_EDITORS";
 	private final String STATISTICS_LINE = "STATISTICS_LINE";
 
-	private ReplicateV1 originalReplicate = null;
+	private ReplicateV2 originalReplicate = null;
 	private TreeSet<Acquisition> originalAcquisitions = new TreeSet<Acquisition>();
 	private TreeSet<Acquisition> acquisitions = new TreeSet<Acquisition>();
 	private ArrayList<InputParameter> columnTitles = null;
@@ -988,7 +988,7 @@ public class AcquisitionsWidget extends EasotopeComposite {
 		}
 	}
 
-	public void setCorrIntervalList(ReplicateV1 originalReplicate, CorrIntervalList currentCorrIntervalList) {
+	public void setCorrIntervalList(ReplicateV2 originalReplicate, CorrIntervalList currentCorrIntervalList) {
 		if (this.originalReplicate == originalReplicate && this.currentCorrIntervalList == currentCorrIntervalList) {
 			return;
 		}

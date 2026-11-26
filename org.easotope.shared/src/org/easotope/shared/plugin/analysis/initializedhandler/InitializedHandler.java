@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -39,10 +39,12 @@ import org.easotope.shared.analysis.tables.CalcReplicateCache;
 import org.easotope.shared.analysis.tables.CalcSampleCache;
 import org.easotope.shared.analysis.tables.CorrIntervalError;
 import org.easotope.shared.analysis.tables.CorrIntervalScratchPad;
-import org.easotope.shared.analysis.tables.CorrIntervalV1;
+import org.easotope.shared.analysis.tables.CorrIntervalV2;
+import org.easotope.shared.analysis.tables.InitialRepPad;
 import org.easotope.shared.analysis.tables.RepAnalysisChoice;
 import org.easotope.shared.analysis.tables.RepStepParams;
 import org.easotope.shared.analysis.tables.SamStepParams;
+import org.easotope.shared.analysis.tables.Session;
 
 import com.j256.ormlite.support.ConnectionSource;
 import com.j256.ormlite.table.TableUtils;
@@ -50,7 +52,7 @@ import com.j256.ormlite.table.TableUtils;
 public class InitializedHandler {
 	public static ArrayList<Event> execute(Initialized event, RawFileManager rawFileManager, ConnectionSource connectionSource) {
 		try {
-			TableUtils.createTable(connectionSource, CorrIntervalV1.class);
+			TableUtils.createTable(connectionSource, CorrIntervalV2.class);
 			TableUtils.createTable(connectionSource, RepStepParams.class);
 			TableUtils.createTable(connectionSource, SamStepParams.class);
 			TableUtils.createTable(connectionSource, RepAnalysisChoice.class);
@@ -58,7 +60,10 @@ public class InitializedHandler {
 			TableUtils.createTable(connectionSource, CalcRepToCalcSamp.class);
 			TableUtils.createTable(connectionSource, CalcSampleCache.class);
 			TableUtils.createTable(connectionSource, CorrIntervalScratchPad.class);
+			TableUtils.createTable(connectionSource, InitialRepPad.class);
 			TableUtils.createTable(connectionSource, CorrIntervalError.class);
+			TableUtils.createTable(connectionSource, Session.class);
+			Session.createIndexes(connectionSource);
 
 		} catch (Exception e) {
 			Log.getInstance().log(Level.INFO, AnalysesCreator.class, "Error during initialization in analysis plugin.", e);

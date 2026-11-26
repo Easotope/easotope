@@ -1,5 +1,5 @@
 /*
- * Copyright © 2016-2023 by Devon Bowen.
+ * Copyright © 2016-2026 by Devon Bowen.
  *
  * This file is part of Easotope.
  *
@@ -33,7 +33,7 @@ import java.util.HashMap;
 
 import org.easotope.framework.dbcore.util.RawFileManager;
 import org.easotope.shared.rawdata.tables.Project;
-import org.easotope.shared.rawdata.tables.ReplicateV1;
+import org.easotope.shared.rawdata.tables.ReplicateV2;
 import org.easotope.shared.rawdata.tables.Sample;
 
 import com.j256.ormlite.dao.Dao;
@@ -41,7 +41,7 @@ import com.j256.ormlite.dao.DaoManager;
 import com.j256.ormlite.support.ConnectionSource;
 
 public class DeleteProject {
-	public static HashMap<Integer,ArrayList<ReplicateV1>> deleteProject(ConnectionSource connectionSource, RawFileManager rawFileManager, int projectId) throws SQLException {
+	public static HashMap<Integer,ArrayList<ReplicateV2>> deleteProject(ConnectionSource connectionSource, RawFileManager rawFileManager, int projectId) throws SQLException {
 		Dao<Project,Integer> projectDao = DaoManager.createDao(connectionSource, Project.class);
 
 		Project project = projectDao.queryForId(projectId);
@@ -53,12 +53,12 @@ public class DeleteProject {
 		return deleteProject(connectionSource, rawFileManager, project);
 	}
 
-	public static HashMap<Integer,ArrayList<ReplicateV1>> deleteProject(ConnectionSource connectionSource, RawFileManager rawFileManager, Project project) throws SQLException {
+	public static HashMap<Integer,ArrayList<ReplicateV2>> deleteProject(ConnectionSource connectionSource, RawFileManager rawFileManager, Project project) throws SQLException {
 		Dao<Sample,Integer> sampleDao = DaoManager.createDao(connectionSource, Sample.class);
-		HashMap<Integer,ArrayList<ReplicateV1>> result = new HashMap<Integer,ArrayList<ReplicateV1>>();
+		HashMap<Integer,ArrayList<ReplicateV2>> result = new HashMap<Integer,ArrayList<ReplicateV2>>();
 
 		for (Sample sample : sampleDao.queryForEq(Sample.PROJECT_ID_FIELD_NAME, project.getId())) {
-			ArrayList<ReplicateV1> replicates = DeleteSample.deleteSample(connectionSource, rawFileManager, sample.getId());
+			ArrayList<ReplicateV2> replicates = DeleteSample.deleteSample(connectionSource, rawFileManager, sample.getId());
 			result.put(sample.getId(), replicates);
 		}
 
